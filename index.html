@@ -101,6 +101,10 @@ h1{margin:0;font-family:'Noto Serif TC','Noto Serif CJK TC','Songti TC','PMingLi
 .row:has(> .tag){flex-wrap:nowrap;align-items:flex-start}
 .row > .tag{flex:0 0 3em;line-height:44px}
 .row > .tag + .row{flex:1 1 auto;min-width:0}
+/* 議案查詢篩選按鈕縮小一點 */
+#terms .chip,#cats .chip,#stats .chip{min-height:36px;padding:0 12px;font-size:14px;border-width:1.5px}
+#terms,#cats,#stats{gap:8px}
+.tools .row > .tag{line-height:36px;font-size:14px}
 .chip{min-height:44px;padding:0 18px;font-size:16px;font-weight:500;cursor:pointer;border:2px solid var(--ink);background:transparent;color:var(--ink)}
 .chip.pill{border-radius:999px}.chip.sq{border-radius:4px}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
@@ -153,6 +157,7 @@ html[data-theme="dark"] img.lg.su{filter:invert(1)}
 .pv-stats b{font-size:32px;line-height:1.1}
 .pv-stats span{font-size:15px;font-weight:700}
 .pv-list{border-top:1px solid var(--line)}
+.pv-term{padding:20px 8px 8px;font-size:15px;font-weight:700;letter-spacing:.08em;color:var(--muted);border-bottom:1px solid var(--line)}
 .pv-row{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:10px 28px;align-items:center;padding:22px 8px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
 .pv-row:hover{background:var(--paper)}
 .pv-row .l{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -387,6 +392,7 @@ dialog.cf::backdrop{background:rgba(29,34,48,.55)}
       <label class="q" for="q">搜尋議案</label>
       <input id="q" type="search" placeholder="例如：修正案、林某某、27-007" autocomplete="off">
     </div>
+    <div class="row" role="group" aria-label="依屆次篩選"><span class="tag">屆次</span><span id="terms" class="row"></span></div>
     <div class="row" role="group" aria-label="依分類篩選"><span class="tag">分類</span><span id="cats" class="row"></span></div>
     <div class="row" role="group" aria-label="依狀態篩選"><span class="tag">狀態</span><span id="stats" class="row"></span></div>
     <div class="count" id="count" aria-live="polite"></div>
@@ -1073,26 +1079,40 @@ function statusText(status, cat) {
   return status;
 }
 
+/* 屆次：預設只看當屆（議案編號中最大的屆次）；往前兩屆就算還沒有資料也先留按鈕 */
+const termOf = (b) => { const m = String(b.id).match(/(\d{1,3})-\d+\s*$/); return m ? String(+m[1]) : ''; };
+const curTerm = () => String(Math.max(0, ...S.bills.map((b) => +termOf(b) || 0)) || '');
+const inTerm = (b) => !S.term || S.term === '全部' || termOf(b) === S.term;
+function termChips() {
+  const cur = curTerm(); if (!cur) { $('terms').closest('.row').hidden = true; return; }
+  const have = S.bills.map(termOf).filter(Boolean);
+  const list = [...new Set(have.concat([cur, String(cur - 1), String(cur - 2)]))].filter((t) => +t > 0).sort((a, b) => b - a);
+  $('terms').innerHTML = list.map((t) => '<button type="button" class="chip sq" data-term="' + t + '" aria-pressed="' + (S.term === t) + '">第 ' + t + ' 屆' + (t === cur ? '（當屆）' : '') + '（' + have.filter((x) => x === t).length + '）</button>').join('') +
+    '<button type="button" class="chip sq" data-term="全部" aria-pressed="' + (S.term === '全部') + '">全部屆次（' + S.bills.length + '）</button>';
+}
 function chips(el, names, current, cls, key) {
   if (key === 'status' && S.cat !== '全部') {
     // 選了分類時，只顯示該分類有的狀態（目前選中的一定保留）
-    names = names.filter((n) => n === '全部' || n === current || S.bills.some((b) => b.cat === S.cat && b.status === n));
+    names = names.filter((n) => n === '全部' || n === current || S.bills.some((b) => inTerm(b) && b.cat === S.cat && b.status === n));
   }
   el.innerHTML = names.map((n) => {
     // 狀態的數字只算目前選的分類（例如選「一般提案」，就只統計一般提案的各狀態）
-    const pool = key === 'status' && S.cat !== '全部' ? S.bills.filter((b) => b.cat === S.cat) : S.bills;
+    const base = S.bills.filter(inTerm);
+    const pool = key === 'status' && S.cat !== '全部' ? base.filter((b) => b.cat === S.cat) : base;
     const c = n === '全部' ? pool.length : pool.filter((b) => (key === 'cat' ? b.cat : b.status) === n).length;
     return '<button type="button" class="chip ' + cls + '" data-' + key + '="' + esc(n) + '" aria-pressed="' + (n === current) + '">' + esc(key === 'status' ? statusText(n, S.cat) : n) + '（' + c + '）</button>';
   }).join('');
 }
 
 function render() {
+  if (!S.term && S.bills.length) S.term = curTerm() || '全部';
+  termChips();
   chips($('cats'), ['全部'].concat(CATS), S.cat, 'sq', 'cat');
   chips($('stats'), ['全部'].concat(Object.keys(STATUS)), S.status, 'pill', 'status');
 
   const q = S.q.trim().toLowerCase();
   const list = S.bills.filter((b) =>
-    (S.cat === '全部' || b.cat === S.cat) &&
+    inTerm(b) && (S.cat === '全部' || b.cat === S.cat) &&
     (S.status === '全部' || b.status === S.status) &&
     (!q || (b.title + b.proposerFull + b.unit + b.id + b.committee).toLowerCase().indexOf(q) !== -1));
 
@@ -1209,6 +1229,9 @@ function renderProposer() {
   const first = all[0], isOrg = !!orgOf(first);
   let p = peopleOf(first).find((x) => x.key === key) || { key: key, name: key, kind: '提案人' };
   if (isOrg) p = Object.assign({}, p, { kind: '機關', sub: key === '學生會' ? '學生會各部會與正副會長提出的議案' : key + '各單位提出的議案', link: '' });
+  // 連任：頭銜寫出歷屆，例如「第 26、27 屆學生議員・議長」（職稱取最近一屆）
+  const terms = [...new Set(all.map(termOf).filter(Boolean))].sort((a, b) => a - b);
+  if (!isOrg && terms.length > 1 && /學生議員/.test(p.kind)) p = Object.assign({}, p, { kind: '第 ' + terms.join('、') + ' 屆學生議員' + (p.kind.split('・')[1] ? '・' + p.kind.split('・')[1] : '') });
   const grp = (b) => (b.status === '已退回' || b.status === '已撤案') ? 'out' : b.status === '審查中' ? 'review' : 'passed';
   // 機關頁：可依部會篩選
   const depts = isOrg ? all.map(deptOf).filter((d, i, a) => d && a.indexOf(d) === i) : [];
@@ -1224,9 +1247,11 @@ function renderProposer() {
       ['全部'].concat(depts).map((d) => '<button type="button" class="chip sq" data-pvd="' + esc(d === '全部' ? '' : d) + '" aria-pressed="' + ((d === '全部' ? '' : d) === dsel) + '">' + esc(d) + '（' + (d === '全部' ? all.length : all.filter((b) => deptOf(b) === d).length) + '）</button>').join('') +
       '</span></div>' : '') +
     '<h2 style="margin:24px 0 12px;font-family:\'Noto Serif TC\',\'Noto Serif CJK TC\',\'Songti TC\',serif;font-size:28px;font-weight:700">' + esc(p.name) + ' 提出的議案（' + list.length + ' 件）</h2>' +
-    '<div class="pv-list">' + (list.length ? list.map((b) => {
+    '<div class="pv-list">' + (list.length ? list.slice().sort((a, b) => (+termOf(b) || 0) - (+termOf(a) || 0)).map((b, i, arr) => {
+      // 跨屆時依屆次分段
+      const th = terms.length > 1 && (i === 0 || termOf(arr[i - 1]) !== termOf(b)) ? '<div class="pv-term">第 ' + esc(termOf(b) || '?') + ' 屆</div>' : '';
       const st = STATUS[b.status], sp = steps(b), others = orgOf(b) ? [] : splitNames(b.proposer).filter((n) => n !== key);
-      return '<a class="pv-row" href="#bills/' + encodeURIComponent(b.id) + '"><span class="l"><span class="h"><span class="id" style="font-size:14px;font-weight:700;color:var(--muted)">議案 ' + esc(b.id) + '</span>' +
+      return th + '<a class="pv-row" href="#bills/' + encodeURIComponent(b.id) + '"><span class="l"><span class="h"><span class="id" style="font-size:14px;font-weight:700;color:var(--muted)">議案 ' + esc(b.id) + '</span>' +
         '<span class="badge" style="background:' + st.bg + ';color:' + st.fg + '">' + esc(statusText(b.status, b.cat)) + '</span><span class="pv-tag">' + esc(b.cat) + '</span>' +
         (others.length ? '<span class="pv-tag co">共同提案</span>' : '') + (isOrg && deptOf(b) ? '<span class="pv-tag co">' + esc(deptOf(b)) + '</span>' : '') + '</span>' +
         '<span class="t">' + esc(b.title) + '</span><span class="m">' + esc(b.date) + ' 提案' + (others.length ? '　・　共同提案人：' + esc(others.join('、')) : '') +
@@ -1269,7 +1294,7 @@ function focusBill() {
   if (!S.focus || !S.bills.length) return;
   const b = S.bills.find((x) => normId(x.id) === normId(S.focus)) || S.bills.find((x) => normId(x.id).endsWith('-' + normId(S.focus)));
   if (!b) { $('count').textContent = '找不到議案 ' + S.focus + '，以下列出全部議案。'; S.focus = null; return; }
-  S.focus = b.id; S.open = b.id; S.q = ''; S.cat = '全部'; S.status = '全部'; $('q').value = '';
+  S.focus = b.id; S.open = b.id; S.q = ''; S.cat = '全部'; S.status = '全部'; S.term = termOf(b) || '全部'; $('q').value = '';
   render();
   const el = document.querySelector('article[data-bid="' + CSS.escape(b.id) + '"]');
   if (el) setTimeout(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50);
@@ -1277,7 +1302,8 @@ function focusBill() {
 
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.cat) {
+  if (t.dataset.term) { S.term = t.dataset.term; S.cat = '全部'; S.status = '全部'; }
+  else if (t.dataset.cat) {
     S.cat = t.dataset.cat;
     // 換分類後，如果原本選的狀態在這個分類沒有議案，就回到「全部」
     if (S.cat !== '全部' && S.status !== '全部' && !S.bills.some((b) => b.cat === S.cat && b.status === S.status)) S.status = '全部';
