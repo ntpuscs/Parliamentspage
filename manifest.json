@@ -1,7 +1,7 @@
 {
-  "name": "議事系統",
-  "short_name": "議事系統",
-  "description": "議案查詢、提案、議員索資與邀請列席備詢",
+  "name": "議會服務",
+  "short_name": "議會服務",
+  "description": "國立臺北大學三峽校區學生議會：議案查詢、陳情、請願、法規資料庫、會議期程與會內系統",
   "lang": "zh-Hant",
   "start_url": "./",
   "scope": "./",

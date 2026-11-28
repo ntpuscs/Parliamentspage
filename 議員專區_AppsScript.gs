@@ -571,7 +571,7 @@ const PHOTO_SKIP_SVG = false; // 官網的 .svg 是真的照片（向量圖，�
 
 function peopleOut_() {
   const cache = CacheService.getScriptCache();
-  const hit = cache.get('people_v1');
+  const hit = cache.get('people_v2');
   if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
   let out;
   try {
@@ -587,20 +587,36 @@ function peopleOut_() {
       catch (err) { console.error('pres', err); }
     });
     out = JSON.stringify({ ok: true, terms: terms, pres: pres, index: ROSTER_INDEX, at: twTime(new Date()) });
-    try { cache.put('people_v1', out, 21600); } catch (err) {}
+    try { cache.put('people_v2', out, 21600); } catch (err) {}
   } catch (err) {
     console.error(err);
-    out = JSON.stringify({ ok: false, error: '暫時讀不到官網資料' });
+    out = JSON.stringify({ ok: false, error: '暫時讀不到官網資料：' + String(err && err.message || err).slice(0, 200) });
   }
   return ContentService.createTextOutput(out).setMimeType(ContentService.MimeType.JSON);
 }
 function fetchHtml_(url) {
-  const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
+  const opt = { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NTPU-SCS-Council-Site)', 'Accept-Language': 'zh-TW,zh;q=0.9' } };
+  let r;
+  try { r = UrlFetchApp.fetch(url, opt); }
+  catch (err) {
+    // 學校網站的 HTTPS 憑證有時 Google 驗證不過：只讀公開頁面，改用不驗證憑證再試一次
+    if (/SSL|certificate|憑證|handshake/i.test(String(err))) r = UrlFetchApp.fetch(url, Object.assign({ validateHttpsCertificates: false }, opt));
+    else throw err;
+  }
   if (r.getResponseCode() !== 200) throw new Error('HTTP ' + r.getResponseCode() + ' ' + url);
   return r.getContentText('UTF-8');
 }
+/** 在 Apps Script 編輯器上方選「testPeople」按「執行」：第一次會要求授權連外部網站，並在下方「執行記錄」顯示抓到的內容 */
+function testPeople() {
+  CacheService.getScriptCache().remove('people_v2');
+  const idx = rosterIndex_();
+  console.log('各屆名單頁：' + JSON.stringify(idx));
+  if (idx.length) console.log('第 ' + idx[0].term + ' 屆：' + JSON.stringify(parseCards_(fetchHtml_(idx[0].url)).map(c => c.name + '｜' + c.text + '｜' + c.photo)));
+}
 const absUrl_ = (u) => { u = String(u || '').replace(/&amp;/g, '&').trim(); if (!u) return ''; if (/^\/\//.test(u)) return 'https:' + u; if (/^\//.test(u)) return SU_SITE + u; return u; };
 const plain_ = (h) => String(h || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+/** 官網姓名常接職稱（例如「陳先懷議員」「傅冠紘議長」），去掉後才能和議案表的姓名對上 */
+const cleanName_ = (n) => String(n || '').replace(/\s+/g, '').replace(/(學生)?(議員|副議長|議長|副會長|會長|秘書長|部長|委員)+$/, '');
 /** 目錄頁：找出「第 N 屆學生議員」連結 */
 function rosterIndex_() {
   const html = fetchHtml_(ROSTER_INDEX), seen = {}, list = [];
@@ -630,7 +646,7 @@ function parseCards_(html) {
     const stop = i + 1 < cards.length ? cards[i + 1].start : Math.min(html.length, c.end + 1500);
     c.text = plain_(html.slice(c.start, stop)).replace(c.name, ' ').trim();
     if (PHOTO_SKIP_SVG && /\.svg(\?|$)/i.test(c.photo)) c.photo = '';
-    c.name = c.name.replace(/\s+/g, '');
+    c.name = cleanName_(c.name);
   });
   return cards.filter(c => c.name && c.name.length <= 12);
 }
