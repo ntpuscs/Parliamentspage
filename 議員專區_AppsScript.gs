@@ -567,11 +567,11 @@ const SU_SITE = 'https://ntpusu.ntpu.edu.tw';
 const ROSTER_INDEX = SU_SITE + '/p/412-1015-176.php?Lang=zh-tw';      // 學生議員（各屆名單目錄）
 const PRES_PAGES = [SU_SITE + '/p/412-1015-204.php?Lang=zh-tw',        // 學生會長（當屆）
   SU_SITE + '/p/412-1015-238.php?Lang=zh-tw', SU_SITE + '/p/412-1015-248.php?Lang=zh-tw']; // 歷屆學生會長
-const PHOTO_SKIP_SVG = false; // 官網的 .svg 是真的照片（向量圖，縮放不糊），照常顯示
+const PHOTO_ONLY_SVG = true; // 官網只有 .svg 是議員本人照片；.png 是沒給照片時共用的預設圖，略過（網站改顯示人像示意圖）
 
 function peopleOut_() {
   const cache = CacheService.getScriptCache();
-  const hit = cache.get('people_v2');
+  const hit = cache.get('people_v3');
   if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
   let out;
   try {
@@ -587,7 +587,7 @@ function peopleOut_() {
       catch (err) { console.error('pres', err); }
     });
     out = JSON.stringify({ ok: true, terms: terms, pres: pres, index: ROSTER_INDEX, at: twTime(new Date()) });
-    try { cache.put('people_v2', out, 21600); } catch (err) {}
+    try { cache.put('people_v3', out, 21600); } catch (err) {}
   } catch (err) {
     console.error(err);
     out = JSON.stringify({ ok: false, error: '暫時讀不到官網資料：' + String(err && err.message || err).slice(0, 200) });
@@ -608,7 +608,7 @@ function fetchHtml_(url) {
 }
 /** 在 Apps Script 編輯器上方選「testPeople」按「執行」：第一次會要求授權連外部網站，並在下方「執行記錄」顯示抓到的內容 */
 function testPeople() {
-  CacheService.getScriptCache().remove('people_v2');
+  CacheService.getScriptCache().remove('people_v3');
   const idx = rosterIndex_();
   console.log('各屆名單頁：' + JSON.stringify(idx));
   if (idx.length) console.log('第 ' + idx[0].term + ' 屆：' + JSON.stringify(parseCards_(fetchHtml_(idx[0].url)).map(c => c.name + '｜' + c.text + '｜' + c.photo)));
@@ -645,7 +645,7 @@ function parseCards_(html) {
   cards.forEach((c, i) => {
     const stop = i + 1 < cards.length ? cards[i + 1].start : Math.min(html.length, c.end + 1500);
     c.text = plain_(html.slice(c.start, stop)).replace(c.name, ' ').trim();
-    if (PHOTO_SKIP_SVG && /\.svg(\?|$)/i.test(c.photo)) c.photo = '';
+    if (PHOTO_ONLY_SVG && !/\.svg(\?|$)/i.test(c.photo)) c.photo = '';
     c.name = cleanName_(c.name);
   });
   return cards.filter(c => c.name && c.name.length <= 12);

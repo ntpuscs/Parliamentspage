@@ -134,6 +134,9 @@ h2 button{display:block;width:100%;padding:0;margin:0;text-align:left;background
 .pp .lk a.who{color:var(--ink)}
 .av{position:relative;flex:0 0 auto;width:var(--s);height:var(--s);border-radius:50%;background:var(--infobg);color:var(--infofg);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--s) * .42);overflow:hidden}
 .av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--paper)}
+/* 人像示意圖 */
+.av.person{background:var(--paper);color:var(--muted);align-items:flex-end;box-shadow:inset 0 0 0 1px var(--line)}
+.av.person svg{width:72%;height:72%}
 .av.org{background:var(--ink);color:var(--bg);font-family:'Noto Serif TC','Noto Serif CJK TC','Songti TC','PMingLiU','MingLiU',serif}
 img.lg{flex:0 0 auto;width:var(--s);height:var(--s);object-fit:contain}
 html[data-theme="dark"] img.lg.su{filter:invert(1)}
@@ -1143,40 +1146,47 @@ async function loadPeople() {
 const splitNames = (s) => String(s || '').split(/[、，,／/]/).map((x) => x.trim()).filter(Boolean);
 const billTerm = (b) => { const m = String(b.id).match(/(\d{1,3})-\d+\s*$/); return m ? String(+m[1]) : ''; };
 const isPresBill = (b) => /會長/.test((b.unit || '') + (b.ptitle || ''));
+// 機關提案：學生會（各部會與正副會長）、學生法院都各自歸在同一頁
+const ORG_NAME = { su: '學生會', court: '學生法院', sec: '學生議會秘書處' };
 function orgOf(b) {
   const u = b.unit || '';
-  if (isPresBill(b)) return '';
-  if (/^學生會/.test(u)) return 'su';
+  if (/^學生會/.test(u) || isPresBill(b)) return 'su';
   if (/學生法院/.test(u)) return 'court';
   if (/^(學生)?議會秘書處/.test(u)) return 'sec';
   return '';
 }
+// 比對姓名時忽略空白與結尾職稱（官網常寫成「陳先懷議員」）
+const pName = (n) => String(n || '').replace(/\s+/g, '').replace(/(學生)?(議員|副議長|議長|副會長|會長|秘書長|部長|委員)+$/, '');
 function personInfo(name, term, pres) {
   const d = PPL.data; if (!d) return null;
-  if (pres) { const p = (d.pres || []).find((x) => x.name === name); if (p) return { photo: p.photo, link: p.link, kind: (p.term ? '第 ' + p.term + ' 屆' : '') + '學生會長', seat: '' }; }
+  name = pName(name);
+  if (pres) { const p = (d.pres || []).find((x) => pName(x.name) === name); if (p) return { photo: p.photo, link: p.link, kind: (p.term ? '第 ' + p.term + ' 屆' : '') + '學生會長', seat: '' }; }
   const terms = d.terms || {}, order = [term].concat(Object.keys(terms).sort((a, b) => b - a));
   for (const t of order) {
-    const p = (terms[t] || []).find((x) => x.name === name);
+    const p = (terms[t] || []).find((x) => pName(x.name) === name);
     if (p) return { photo: p.photo, link: p.link, kind: '第 ' + t + ' 屆學生議員' + (p.role ? '・' + p.role : ''), seat: p.seat };
   }
   return null;
 }
+const deptOf = (b) => { const o = orgOf(b), u = b.unit || ''; if (!o) return ''; const d = u.replace(/^學生會|^學生法院|^(學生)?議會/, ''); return d || (isPresBill(b) ? '正副會長' : ORG_NAME[o]); };
 function peopleOf(b) {
   const org = orgOf(b);
-  if (org) return [{ key: b.unit, name: b.unit, org: org, kind: '機關提案', sub: '提案人：' + b.proposer + (b.ptitle ? '（' + b.ptitle + '）' : '') }];
-  const pres = isPresBill(b), ns = splitNames(b.proposer), ts = splitNames(b.ptitle);
+  if (org) return [{ key: ORG_NAME[org], name: ORG_NAME[org], org: org, kind: '機關提案' + (deptOf(b) ? '・' + deptOf(b) : ''), sub: '提案人：' + b.proposer + (b.ptitle ? '（' + b.ptitle + '）' : '') }];
+  const pres = false, ns = splitNames(b.proposer), ts = splitNames(b.ptitle);
   return ns.map((n, i) => {
     const info = personInfo(n, billTerm(b), pres), t = ts.length === ns.length ? ts[i] : (ns.length === 1 ? b.ptitle : '');
-    return { key: n, name: n, photo: info && info.photo, link: info && info.link,
-      kind: info ? info.kind : (pres ? '學生會正副會長' : (t || '提案人')),
-      sub: info ? (info.seat || t || '') : (b.unit && b.unit !== '學生議員' && b.unit !== '議長' ? b.unit : '') };
+    return { key: n, name: n, logo: pres ? 'su' : '', photo: pres ? '' : (info && info.photo), link: info && info.link,
+      kind: info ? info.kind : (pres ? '學生會' : (t || '提案人')),
+      sub: pres ? (t || '正副會長') : info ? (info.seat || t || '') : (b.unit && b.unit !== '學生議員' && b.unit !== '議長' ? b.unit : '') };
   });
 }
-const keyBills = (key) => S.bills.filter((x) => orgOf(x) ? x.unit === key : splitNames(x.proposer).indexOf(key) !== -1);
+const keyBills = (key) => S.bills.filter((x) => orgOf(x) ? ORG_NAME[orgOf(x)] === key : splitNames(x.proposer).indexOf(key) !== -1);
 function avatar(p, size) {
-  if (p.org === 'su' || p.org === 'court') return '<img class="lg ' + p.org + '" style="--s:' + size + 'px" src="' + LOGOS[p.org].src + '" alt="' + LOGOS[p.org].alt + '">';
-  const init = esc((p.org === 'sec' ? '秘' : p.name).slice(0, 1));
-  return '<span class="av' + (p.org ? ' org' : '') + '" style="--s:' + size + 'px" aria-hidden="true">' + init +
+  const lg = p.org === 'su' || p.org === 'court' ? p.org : p.logo;
+  if (lg) return '<img class="lg ' + lg + '" style="--s:' + size + 'px" src="' + LOGOS[lg].src + '" alt="' + LOGOS[lg].alt + '">';
+  if (p.org === 'sec') return '<span class="av org" style="--s:' + size + 'px" aria-hidden="true">秘</span>';
+  // 議員：有官網照片就顯示；沒有照片（或載入失敗）顯示統一的人像示意圖
+  return '<span class="av person" style="--s:' + size + 'px" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.6" r="3.9"/><path d="M4.6 20.6c1-4 4-6.2 7.4-6.2s6.4 2.2 7.4 6.2"/></svg>' +
     (p.photo ? '<img src="' + esc(p.photo) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '</span>';
 }
 const ICON_LIST = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>';
@@ -1196,28 +1206,41 @@ function renderProposer() {
   if (!S.bills.length) { box.innerHTML = '<div class="empty">' + (S.err ? esc(S.err) : '載入議案中…') + '</div>'; return; }
   const all = keyBills(key);
   if (!all.length) { box.innerHTML = '<div class="empty">找不到「' + esc(key) + '」提出的議案。</div>'; return; }
-  const first = all[0], p = peopleOf(first).find((x) => x.key === key) || { key: key, name: key, kind: '提案人' };
+  const first = all[0], isOrg = !!orgOf(first);
+  let p = peopleOf(first).find((x) => x.key === key) || { key: key, name: key, kind: '提案人' };
+  if (isOrg) p = Object.assign({}, p, { kind: '機關', sub: key === '學生會' ? '學生會各部會與正副會長提出的議案' : key + '各單位提出的議案', link: '' });
   const grp = (b) => (b.status === '已退回' || b.status === '已撤案') ? 'out' : b.status === '審查中' ? 'review' : 'passed';
-  const f = S.whoF || 'all', list = all.filter((b) => f === 'all' || grp(b) === f);
+  // 機關頁：可依部會篩選
+  const depts = isOrg ? all.map(deptOf).filter((d, i, a) => d && a.indexOf(d) === i) : [];
+  const dsel = depts.indexOf(S.whoD) !== -1 ? S.whoD : '';
+  const f = S.whoF || 'all', list = all.filter((b) => (f === 'all' || grp(b) === f) && (!dsel || deptOf(b) === dsel));
   const stat = (k, t) => '<button type="button" data-pvf="' + k + '" aria-pressed="' + (f === k) + '"><b>' + (k === 'all' ? all.length : all.filter((b) => grp(b) === k).length) + '</b><span>' + t + '</span></button>';
   document.title = p.name + ' 提出的議案｜國立臺北大學三峽校區學生議會';
   box.innerHTML = '<header class="pv-prof">' + avatar(p, 128) + '<div class="tx"><div class="kd">' + esc(p.kind) + '</div><h1>' + esc(p.name) + '</h1>' +
       (p.sub ? '<div class="sb">' + esc(p.sub) + '</div>' : '') +
       (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener noreferrer">' + (/會長/.test(p.kind) ? '官網學生會長介紹' : '官網議員介紹') + ICON_EXT + '</a>' : '') + '</div></header>' +
     '<section class="pv-stats" aria-label="提案統計">' + stat('all', '提出議案') + stat('review', '審查中') + stat('passed', '已通過') + stat('out', '已退回・撤案') + '</section>' +
+    (depts.length > 1 ? '<div class="row" role="group" aria-label="依部會篩選" style="margin-top:16px"><span class="tag">部會</span><span class="row">' +
+      ['全部'].concat(depts).map((d) => '<button type="button" class="chip sq" data-pvd="' + esc(d === '全部' ? '' : d) + '" aria-pressed="' + ((d === '全部' ? '' : d) === dsel) + '">' + esc(d) + '（' + (d === '全部' ? all.length : all.filter((b) => deptOf(b) === d).length) + '）</button>').join('') +
+      '</span></div>' : '') +
     '<h2 style="margin:24px 0 12px;font-family:\'Noto Serif TC\',\'Noto Serif CJK TC\',\'Songti TC\',serif;font-size:28px;font-weight:700">' + esc(p.name) + ' 提出的議案（' + list.length + ' 件）</h2>' +
     '<div class="pv-list">' + (list.length ? list.map((b) => {
       const st = STATUS[b.status], sp = steps(b), others = orgOf(b) ? [] : splitNames(b.proposer).filter((n) => n !== key);
       return '<a class="pv-row" href="#bills/' + encodeURIComponent(b.id) + '"><span class="l"><span class="h"><span class="id" style="font-size:14px;font-weight:700;color:var(--muted)">議案 ' + esc(b.id) + '</span>' +
         '<span class="badge" style="background:' + st.bg + ';color:' + st.fg + '">' + esc(statusText(b.status, b.cat)) + '</span><span class="pv-tag">' + esc(b.cat) + '</span>' +
-        (others.length ? '<span class="pv-tag co">共同提案</span>' : '') + '</span>' +
-        '<span class="t">' + esc(b.title) + '</span><span class="m">' + esc(b.date) + ' 提案' + (others.length ? '　・　共同提案人：' + esc(others.join('、')) : '') + '</span></span>' +
+        (others.length ? '<span class="pv-tag co">共同提案</span>' : '') + (isOrg && deptOf(b) ? '<span class="pv-tag co">' + esc(deptOf(b)) + '</span>' : '') + '</span>' +
+        '<span class="t">' + esc(b.title) + '</span><span class="m">' + esc(b.date) + ' 提案' + (others.length ? '　・　共同提案人：' + esc(others.join('、')) : '') +
+        (isOrg ? '　・　提案人：' + esc(b.proposer) + (b.ptitle ? '（' + esc(b.ptitle) + '）' : '') : '') + '</span></span>' +
         '<span class="r"><span class="bar" role="img" aria-label="目前：' + esc(currentLabel(b)) + '">' + sp.map((s) => '<i style="background:' + s.bar + shadow(s) + '"></i>').join('') + '</span>' +
         '<span class="cur">目前進度：' + esc(currentLabel(b)) + '</span></span></a>';
     }).join('') : '<div class="empty">沒有符合的議案。</div>') + '</div>' +
-    '<p class="hint" style="margin-top:16px;font-size:15px">列出擔任提案人或共同提案人的議案，依提案日期由新到舊排列。點議案可看完整審查歷程。</p>';
+    '<p class="hint" style="margin-top:16px;font-size:15px">' + (isOrg ? '列出' + esc(key) + '所有單位提出的議案' : '列出擔任提案人或共同提案人的議案') + '，依提案日期由新到舊排列。點議案可看完整審查歷程。</p>';
 }
-document.addEventListener('click', (e) => { const t = e.target.closest('[data-pvf]'); if (!t) return; S.whoF = t.dataset.pvf; renderProposer(); });
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-pvf],[data-pvd]'); if (!t) return;
+  if (t.dataset.pvf != null) S.whoF = t.dataset.pvf; else S.whoD = t.dataset.pvd;
+  renderProposer();
+});
 
 /* ====== 分享議案：連結格式 …/#bills/NTPUSP-27-001 ====== */
 const billLink = (id) => location.origin + location.pathname + '#bills/' + encodeURIComponent(id);
@@ -1500,7 +1523,7 @@ function route() {
   }
   if (h.indexOf('proposer/') === 0) {
     let who = h.slice(9); try { who = decodeURIComponent(who); } catch (e) {}
-    S.who = who; S.whoF = 'all'; show('proposer'); renderProposer(); return;
+    S.who = who; S.whoF = 'all'; S.whoD = ''; show('proposer'); renderProposer(); return;
   }
   if (S.focus) { S.focus = null; }
   if (MEMBER_PAGES.indexOf(h) !== -1 && !isMember()) { afterLogin = h; show('mlogin'); return; }
