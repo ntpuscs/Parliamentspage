@@ -97,6 +97,10 @@ h1{margin:0;font-family:'Noto Serif TC','Noto Serif CJK TC','Songti TC','PMingLi
 #q{width:100%;min-height:56px;padding:0 18px;font-size:18px;font-family:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--ink);border-radius:4px}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .row .tag{font-size:15px;font-weight:700;width:3em}
+/* 篩選列：標題固定在左邊，按鈕在右邊自動換行 */
+.row:has(> .tag){flex-wrap:nowrap;align-items:flex-start}
+.row > .tag{flex:0 0 3em;line-height:44px}
+.row > .tag + .row{flex:1 1 auto;min-width:0}
 .chip{min-height:44px;padding:0 18px;font-size:16px;font-weight:500;cursor:pointer;border:2px solid var(--ink);background:transparent;color:var(--ink)}
 .chip.pill{border-radius:999px}.chip.sq{border-radius:4px}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
@@ -153,8 +157,8 @@ html[data-theme="dark"] img.lg.su{filter:invert(1)}
 .pv-row .t{font-family:'Noto Serif TC','Noto Serif CJK TC','Songti TC','PMingLiU','MingLiU',serif;font-size:22px;font-weight:700;line-height:1.4;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
 .pv-row .m{font-size:15px;color:var(--muted)}
 .pv-row .r{display:flex;flex-direction:column;gap:8px}
-.tag{font-size:14px;padding:1px 10px;border-radius:4px;border:1px solid var(--ink)}
-.tag.co{border-color:transparent;background:var(--paper);font-weight:700}
+.pv-tag{font-size:14px;padding:1px 10px;border-radius:4px;border:1px solid var(--ink)}
+.pv-tag.co{border-color:transparent;background:var(--paper);font-weight:700}
 @media (max-width:700px){.pv-prof{flex-direction:column;align-items:flex-start}.pv-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.pv-row{grid-template-columns:1fr}}
 dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:16px 24px}
 dt{font-size:14px;color:var(--muted)}dd{margin:4px 0 0;font-size:17px;font-weight:500}
@@ -1205,8 +1209,8 @@ function renderProposer() {
     '<div class="pv-list">' + (list.length ? list.map((b) => {
       const st = STATUS[b.status], sp = steps(b), others = orgOf(b) ? [] : splitNames(b.proposer).filter((n) => n !== key);
       return '<a class="pv-row" href="#bills/' + encodeURIComponent(b.id) + '"><span class="l"><span class="h"><span class="id" style="font-size:14px;font-weight:700;color:var(--muted)">議案 ' + esc(b.id) + '</span>' +
-        '<span class="badge" style="background:' + st.bg + ';color:' + st.fg + '">' + esc(statusText(b.status, b.cat)) + '</span><span class="tag">' + esc(b.cat) + '</span>' +
-        (others.length ? '<span class="tag co">共同提案</span>' : '') + '</span>' +
+        '<span class="badge" style="background:' + st.bg + ';color:' + st.fg + '">' + esc(statusText(b.status, b.cat)) + '</span><span class="pv-tag">' + esc(b.cat) + '</span>' +
+        (others.length ? '<span class="pv-tag co">共同提案</span>' : '') + '</span>' +
         '<span class="t">' + esc(b.title) + '</span><span class="m">' + esc(b.date) + ' 提案' + (others.length ? '　・　共同提案人：' + esc(others.join('、')) : '') + '</span></span>' +
         '<span class="r"><span class="bar" role="img" aria-label="目前：' + esc(currentLabel(b)) + '">' + sp.map((s) => '<i style="background:' + s.bar + shadow(s) + '"></i>').join('') + '</span>' +
         '<span class="cur">目前進度：' + esc(currentLabel(b)) + '</span></span></a>';
