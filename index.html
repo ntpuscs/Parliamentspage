@@ -1156,7 +1156,7 @@ function orgOf(b) {
   return '';
 }
 // 比對姓名時忽略空白與結尾職稱（官網常寫成「陳先懷議員」）
-const pName = (n) => String(n || '').replace(/\s+/g, '').replace(/(學生)?(議員|副議長|議長|副會長|會長|秘書長|部長|委員)+$/, '');
+const pName = (n) => String(n || '').replace(/\s+/g, '').replace(/(學生)?(議員|副議長|議長|副會長|會長|秘書長|部長|委員|並為|兼任?).*$/, '');
 function personInfo(name, term, pres) {
   const d = PPL.data; if (!d) return null;
   name = pName(name);
