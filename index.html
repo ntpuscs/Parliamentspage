@@ -129,7 +129,7 @@ h2 button{display:block;width:100%;padding:0;margin:0;text-align:left;background
 .ppl{display:flex;flex-direction:column;gap:10px}
 .ppl .pt{font-size:15px;font-weight:700}
 .pp-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:12px}
-.pp{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;padding:16px 18px;border:1px solid var(--line);border-radius:6px}
+.pp{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:14px 18px;padding:16px 18px;border:1px solid var(--line);border-radius:6px}
 .pp .tx{flex:1 1 180px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .pp .kd{font-size:13px;font-weight:700;letter-spacing:.06em;color:var(--muted)}
 .pp .nm{font-family:'Noto Serif TC','Noto Serif CJK TC','Songti TC','PMingLiU','MingLiU',serif;font-size:22px;font-weight:700}
@@ -1195,7 +1195,11 @@ function personInfo(name, term, pres) {
   const terms = d.terms || {}, order = [term].concat(Object.keys(terms).sort((a, b) => b - a));
   for (const t of order) {
     const p = (terms[t] || []).find((x) => pName(x.name) === name);
-    if (p) return { photo: p.photo, link: p.link, kind: '第 ' + t + ' 屆學生議員' + (p.role ? '・' + p.role : ''), seat: p.seat };
+    // 同一屆找到：寫出屆次、職稱、選區；只在別屆找到：照片照用，但不寫可能不對的屆次與職稱
+    // 同屆名單沒照片（例如第 26 屆是純文字名單）時，借用同一人在其他屆的照片
+    const photoAny = () => { for (const k of Object.keys(terms)) { const q = (terms[k] || []).find((x) => pName(x.name) === name && x.photo); if (q) return q.photo; } return ''; };
+    if (p) return t === term ? { photo: p.photo || photoAny(), link: p.link, kind: '第 ' + t + ' 屆學生議員' + (p.role ? '・' + p.role : ''), seat: p.seat + (p.note ? '（' + p.note + '）' : '') }
+      : { photo: p.photo, link: p.link, kind: '學生議員', seat: '' };
   }
   return null;
 }

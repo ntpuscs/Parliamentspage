@@ -290,7 +290,7 @@ function handleInvite(d) {
 
 // ---------- 提案（直接寫入「議案」工作表，立即出現在議案查詢；並通知秘書處） ----------
 const PROPOSAL_UNITS = ['學生議員', '議長', '學生法院書記處', '學生會正副會長', '學生會秘書處', '學生會活動部',
-  '學生會學生權益暨學術部', '學生會財務部', '學生會公關部', '學生會新聞部', '學生會國際事務部', '學生會選舉委員會'];
+  '學生會學生權益暨學術部', '學生會財務部', '學生會公關部', '學生會新聞部', '學生會國際事務部', '學生會選舉委員會', '學生議會秘書處', '其他'];
 const PROPOSAL_TYPES = ['法律案', '財務案', '人事案', '備查案', '報告案', '一般決議'];
 const MAX_FILES = 5;
 const MAX_FILE_MB = 10; // 單一附件上限（網頁應用程式單次傳送上限約 50MB）
@@ -300,6 +300,14 @@ function handleProposal(d) {
   for (const k in need) if (!d[k] || !String(d[k]).trim()) return reply({ ok: false, error: '請填寫：' + need[k] });
   if (PROPOSAL_UNITS.indexOf(d.unit) === -1) return reply({ ok: false, error: '提案單位不正確' });
   if (allowedUnits_(d._role).indexOf(d.unit) === -1) return reply({ ok: false, error: '您的帳號身分（' + d._role + '）不能以「' + d.unit + '」名義提案' });
+  // 「其他」：自填單位名稱（例如以委員會名義提案）
+  if (d.unit === '其他') {
+    const other = String(d.unitOther || '').trim();
+    if (!other) return reply({ ok: false, error: '請填寫提案單位名稱' });
+    if (other.length > 30) return reply({ ok: false, error: '提案單位名稱請在 30 字以內' });
+    if (hasLink_(other)) return reply({ ok: false, error: '提案單位名稱不能包含網址' });
+    d.unit = other;
+  }
   if (PROPOSAL_TYPES.indexOf(d.ptype) === -1) return reply({ ok: false, error: '提案類型不正確' });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.wmail).trim())) return reply({ ok: false, error: '提案人公務信箱格式不正確' });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(d.cmail).trim())) return reply({ ok: false, error: '聯絡人電子郵件格式不正確' });
@@ -571,15 +579,20 @@ const PHOTO_ONLY_SVG = true; // 官網只有 .svg 是議員本人照片；.png �
 
 function peopleOut_() {
   const cache = CacheService.getScriptCache();
-  const hit = cache.get('people_v4');
+  const hit = cache.get('people_v5');
   if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
   let out;
   try {
     const terms = {};
     rosterIndex_().forEach(t => {
-      try { terms[t.term] = parseCards_(fetchHtml_(t.url)).filter(p => /選區|議員/.test(p.text)).map(p => ({
-        name: p.name, seat: (p.text.match(/[^\s、，,／/]*選區/) || [''])[0], role: /副議長/.test(p.text) ? '副議長' : /議長/.test(p.text) ? '議長' : '',
-        photo: p.photo, link: p.link })); } catch (err) { console.error('roster ' + t.term, err); }
+      try {
+        const html = fetchHtml_(t.url);
+        let list = parseCards_(html).filter(p => /選區|議員/.test(p.text)).map(p => ({
+          name: p.name, seat: (p.text.match(/[^\s、，,／/]*選區/) || [''])[0], role: /副議長/.test(p.text) ? '副議長' : /議長/.test(p.text) ? '議長' : '',
+          photo: p.photo, link: p.link }));
+        if (!list.length) list = parseTextRoster_(html, t.url);   // 舊屆頁面（例如第 26 屆）是純文字格式
+        terms[t.term] = list;
+      } catch (err) { console.error('roster ' + t.term, err); }
     });
     const pres = [];
     PRES_PAGES.forEach(u => {
@@ -587,7 +600,7 @@ function peopleOut_() {
       catch (err) { console.error('pres', err); }
     });
     out = JSON.stringify({ ok: true, terms: terms, pres: pres, index: ROSTER_INDEX, at: twTime(new Date()) });
-    try { cache.put('people_v4', out, 21600); } catch (err) {}
+    try { cache.put('people_v5', out, 21600); } catch (err) {}
   } catch (err) {
     console.error(err);
     out = JSON.stringify({ ok: false, error: '暫時讀不到官網資料：' + String(err && err.message || err).slice(0, 200) });
@@ -608,7 +621,7 @@ function fetchHtml_(url) {
 }
 /** 在 Apps Script 編輯器上方選「testPeople」按「執行」：第一次會要求授權連外部網站，並在下方「執行記錄」顯示抓到的內容 */
 function testPeople() {
-  CacheService.getScriptCache().remove('people_v4');
+  CacheService.getScriptCache().remove('people_v5');
   const idx = rosterIndex_();
   console.log('各屆名單頁：' + JSON.stringify(idx));
   if (idx.length) console.log('第 ' + idx[0].term + ' 屆：' + JSON.stringify(parseCards_(fetchHtml_(idx[0].url)).map(c => c.name + '｜' + c.text + '｜' + c.photo)));
@@ -627,6 +640,22 @@ function rosterIndex_() {
     if (n && /議員/.test(t) && !seen[n]) { seen[n] = 1; list.push({ term: n, url: absUrl_(m[1]) }); }
   }
   return list;
+}
+/** 純文字名單（第 26 屆以前）：每位議員一行「某某學生議員並為議長」，下面寫「選舉區：公共事務學院」 */
+function parseTextRoster_(html, pageUrl) {
+  const text = String(html).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<(br|\/p|\/h[1-6]|\/li|\/div|\/tr|\/td)\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+  const lines = text.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const out = [];
+  let cur = null;
+  lines.forEach(l => {
+    const m = l.match(/^([\u4e00-\u9fff]{2,4})\s*(學生)?議員(並為(副?議長))?\s*(（([^）]*)）|\(([^)]*)\))?$/);
+    if (m) { cur = { name: m[1], seat: '', role: m[4] || '', photo: '', link: pageUrl, note: m[6] || m[7] || '' }; out.push(cur); return; }
+    const s = cur && !cur.seat && l.match(/選舉?區\s*[：:]\s*([^\s，,、]+)/);
+    if (s) cur.seat = /選區$/.test(s[1]) ? s[1] : s[1] + '選區';
+  });
+  return out;
 }
 /** 人員卡片：照片與姓名都連到同一個個人頁（…/p/405-1015-編號…），卡片內其餘文字含選區、職稱 */
 function parseCards_(html) {
