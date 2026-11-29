@@ -682,7 +682,11 @@ dialog.cf::backdrop{background:rgba(29,34,48,.55)}
           <option value="">請選擇</option><option>學生議員</option><option>議長</option><option>學生法院書記處</option>
           <option>學生會正副會長</option><option>學生會秘書處</option><option>學生會活動部</option><option>學生會學生權益暨學術部</option>
           <option>學生會財務部</option><option>學生會公關部</option><option>學生會新聞部</option><option>學生會國際事務部</option><option>學生會選舉委員會</option>
-        </select></div>
+          <option>學生議會秘書處</option><option value="其他">其他（自行填寫）</option>
+        </select>
+        <div id="pUnitOtherBox" hidden style="margin-top:10px">
+          <label for="pUnitOther" class="sub" style="display:block;margin-bottom:6px">請填寫提案單位，例如：法制委員會</label>
+          <input class="in" id="pUnitOther" maxlength="30" autocomplete="off"></div></div>
       <div class="fld"><label for="pWho">提案人 <span class="req">*</span></label>
         <div class="sub" id="pWhoHint">議員連署共同提案請以「、」分隔姓名，如：張阿三、李小四、王五。<br>學生會各部門提案請以部門首長名義提出。</div>
         <input class="in" id="pWho" aria-describedby="pWhoHint" autocomplete="off"></div>
@@ -1696,11 +1700,13 @@ const again = (prefix, reset) => $(prefix + 'Again').addEventListener('click', (
 
 /* ====== 提案（只寫入試算表） ====== */
 const ALL_UNITS = [...$('pUnit').options].map((o) => o.value).filter(Boolean);
+const unitVal = () => (val('pUnit') === '其他' ? val('pUnitOther') : val('pUnit'));
+$('pUnit').addEventListener('change', () => { $('pUnitOtherBox').hidden = val('pUnit') !== '其他'; if (!$('pUnitOtherBox').hidden) $('pUnitOther').focus(); });
 function limitUnits() {
   const allow = getUnits().length ? getUnits() : (isFull() ? ALL_UNITS : []);
   const cur = $('pUnit').value;
   $('pUnit').innerHTML = (allow.length === 1 ? '' : '<option value="">請選擇</option>') +
-    ALL_UNITS.filter((u) => allow.indexOf(u) !== -1).map((u) => '<option>' + esc(u) + '</option>').join('');
+    ALL_UNITS.filter((u) => allow.indexOf(u) !== -1).map((u) => '<option value="' + esc(u) + '">' + esc(u === '其他' ? '其他（自行填寫）' : u) + '</option>').join('');
   if (allow.indexOf(cur) !== -1) $('pUnit').value = cur;
 }
 let pType = '';
@@ -1726,14 +1732,16 @@ $('pForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const miss = [['pUnit', '提案單位'], ['pWho', '提案人'], ['pWmail', '提案人公務信箱'], ['pCname', '提案聯絡人姓名'], ['pCmail', '提案聯絡人公務電子郵件'], ['TYPE', '提案類型'], ['pTitle', '案由'], ['pDesc', '說明']]
     .filter((n) => (n[0] === 'TYPE' ? !pType : !val(n[0]))).map((n) => n[1]);
+  if (val('pUnit') === '其他' && !val('pUnitOther')) miss.unshift('提案單位名稱');
   if (miss.length) { $('pErr').textContent = '請填寫：' + miss.join('、'); return; }
+  if (val('pUnit') === '其他' && hasLink(val('pUnitOther'))) { $('pErr').textContent = '提案單位名稱不能包含網址。'; return; }
   if (!isMail(val('pWmail'))) { $('pErr').textContent = '提案人公務信箱格式不正確。'; return; }
   if (!isMail(val('pCmail'))) { $('pErr').textContent = '提案聯絡人公務電子郵件格式不正確。'; return; }
   const big = atts.filter(Boolean).find((f) => f.size > 10 * 1024 * 1024);
   if (big) { $('pErr').textContent = '附件「' + big.name + '」超過 10MB。'; return; }
   const picked = atts.filter(Boolean);
   const ok = await confirmBox('確認提案內容', [
-    ['提案單位', val('pUnit')], ['提案人', val('pWho')], ['提案人公務信箱', val('pWmail')],
+    ['提案單位', unitVal()], ['提案人', val('pWho')], ['提案人公務信箱', val('pWmail')],
     ['提案聯絡人', val('pCname')], ['聯絡人公務信箱', val('pCmail')], ['提案類型', pType],
     ['案由', val('pTitle')], ['說明', $('pDesc').value.trim()],
     ['附件', picked.length ? picked.map((f, i) => '附件' + NUM[i] + '：' + f.name).join('\n') : '無']]);
@@ -1741,7 +1749,7 @@ $('pForm').addEventListener('submit', async (e) => {
   let files = [];
   try { files = await Promise.all(atts.filter(Boolean).map(async (f) => ({ name: f.name, mimeType: f.type, data: await toB64(f) }))); }
   catch (er) { $('pErr').textContent = '讀取附件失敗，請重新選擇檔案。'; return; }
-  submitFlow('p', { type: 'proposal', unit: val('pUnit'), who: val('pWho'), wmail: val('pWmail'), cname: val('pCname'), cmail: val('pCmail'),
+  submitFlow('p', { type: 'proposal', unit: val('pUnit'), unitOther: val('pUnit') === '其他' ? val('pUnitOther') : '', who: val('pWho'), wmail: val('pWmail'), cname: val('pCname'), cmail: val('pCmail'),
     ptype: pType, title: val('pTitle'), desc: $('pDesc').value.trim(), files: files },
   (out) => '議案編號 <strong>' + esc(out.id) + '</strong>。提案已出現在<a href="#bills">議案查詢</a>，程序委員會審查後，秘書處會以 <strong>' + esc(val('pCmail')) + '</strong> 與聯絡人聯繫。');
 });
