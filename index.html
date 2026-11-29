@@ -146,6 +146,8 @@ h2 button{display:block;width:100%;padding:0;margin:0;text-align:left;background
 .av.org{background:var(--ink);color:var(--bg);font-family:'Noto Serif TC','Noto Serif CJK TC','Songti TC','PMingLiU','MingLiU',serif}
 img.lg{flex:0 0 auto;width:var(--s);height:var(--s);object-fit:contain}
 html[data-theme="dark"] img.lg.su{filter:invert(1)}
+img.lg.sec.dk,html[data-theme="dark"] img.lg.sec.lt{display:none}
+html[data-theme="dark"] img.lg.sec.dk{display:inline-block}
 /* 提案人頁 */
 .pv-prof{display:flex;flex-direction:row;align-items:center;gap:28px;padding:40px 0 32px;border-bottom:3px double var(--ink)}
 .pv-prof .tx{display:flex;flex-direction:column;gap:6px}
@@ -1159,7 +1161,7 @@ function render() {
 /* ====== 提案人：頭像（學生會官網）、機關標誌、提案人頁 #proposer/姓名 ======
    「提案人姓名」可用頓號分隔多位議員（共同提案）；機關提案一律單獨。
    議員依議案編號的屆次（NTPUSP-27-001 → 第 27 屆）到官網該屆名單找照片，找不到再找其他屆。 */
-const LOGOS = { su: { src: 'ntpusu-logo.png', alt: '國立臺北大學學生會標誌' }, court: { src: 'court-logo.png', alt: '國立臺北大學學生法院標誌' }, sec: { src: 'logo.png', alt: '國立臺北大學三峽校區學生議會會徽' } };
+const LOGOS = { su: { src: 'ntpusu-logo.png', alt: '國立臺北大學學生會標誌' }, court: { src: 'court-logo.png', alt: '國立臺北大學學生法院標誌' }, sec: { src: 'council-logo.png', alt: '國立臺北大學三峽校區學生議會會徽' } };
 const PPL = { data: null, loading: false };
 async function loadPeople() {
   if (PPL.data || PPL.loading || !SHEET_API_URL) return;
@@ -1208,6 +1210,8 @@ function peopleOf(b) {
 const keyBills = (key) => S.bills.filter((x) => orgOf(x) ? ORG_NAME[orgOf(x)] === key : splitNames(x.proposer).indexOf(key) !== -1);
 function avatar(p, size) {
   const lg = p.org === 'su' || p.org === 'court' || p.org === 'sec' ? p.org : p.logo;
+  // 議會會徽：白天用白底版、夜間模式換深藍底版
+  if (lg === 'sec') return '<img class="lg sec lt" style="--s:' + size + 'px" src="council-logo.png" alt="' + LOGOS.sec.alt + '"><img class="lg sec dk" style="--s:' + size + 'px" src="council-logo-dark.png" alt="' + LOGOS.sec.alt + '">';
   if (lg) return '<img class="lg ' + lg + '" style="--s:' + size + 'px" src="' + LOGOS[lg].src + '" alt="' + LOGOS[lg].alt + '">';
   // 議員：有官網照片就顯示；沒有照片（或載入失敗）顯示統一的人像示意圖
   return '<span class="av person" style="--s:' + size + 'px" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.6" r="3.9"/><path d="M4.6 20.6c1-4 4-6.2 7.4-6.2s6.4 2.2 7.4 6.2"/></svg>' +
