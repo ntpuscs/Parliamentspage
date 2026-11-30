@@ -499,7 +499,7 @@ const REGION_COMMON = '跨校區共通性法規';
 const REGION_SANXIA = '三峽校區法規';
 const AGENCIES = ['學生會', '學生議會'];
 // 「回到議事系統」的網址
-const PARLIAMENT_URL = 'https://ntpuscs.github.io/Parliamentspage/';
+const PARLIAMENT_URL = '../';
 const themeLabel = () => document.documentElement.dataset.theme === 'dark' ? '☀ 日間模式' : '☾ 夜間模式';
 window.addEventListener('storage', (e) => { if (e.key === 'theme' && (e.newValue === 'dark' || e.newValue === 'light')) { document.documentElement.dataset.theme = e.newValue; document.querySelectorAll('[data-act="theme"]').forEach((b) => { b.textContent = themeLabel(); }); } });
 function setTheme(t) {
