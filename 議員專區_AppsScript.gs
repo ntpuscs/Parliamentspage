@@ -1,6 +1,9 @@
 /**
  * 學生議會 會內系統：登入＋提案＋建議事項＋議員索資＋邀請列席備詢＋陳情＋秘書處登入（Google Apps Script）
  *
+ * ★ 歷史議案：網站「歷史議案」頁（#history）讀取「歷史議案」工作表（第 23～25 屆舊制議案，欄位與「議案」相同）。
+ *   貼上新版程式後，部署 → 管理部署作業 → 編輯 → 版本選「新版本」→ 部署即可。
+ *
  * ★ 這一版新增（從舊版升級只要做這三步）：
  *   A. 整份貼上取代舊程式 → 存檔 → 函式選單選「setup」→ 執行一次（會建立「議員名單」工作表）。
  *   B. 在「議員名單」填入議員：編號｜屆次｜選區｜姓名｜信箱｜狀態（在任／離任）。
@@ -55,6 +58,7 @@ const SEC_PASS = '92613815';                   // ★ 秘書處草擬系統密�
 const PETITION_HOURLY_MAX = 30;                // 陳情每小時最多收幾件（防止被大量灌信）
 const YT_CHANNEL = '@ntpusu-sanxia-student-congress';                         // ★ 議會 YouTube 頻道：填頻道代號（例如 '@ntpusp'）或頻道 ID（UC 開頭）；留空＝首頁不顯示直播
 const BILLS_SHEET = '議案';                     // 議案查詢讀取的工作表名稱
+const HISTORY_SHEET = '歷史議案';               // 第 23～25 屆舊制議案（網站「歷史議案」頁讀取）
 const BILLS_SPREADSHEET_ID = '';               // 議案若在「另一份」試算表，貼上該試算表網址中 /d/ 與 /edit 之間的 ID；同一份就留空
 const BILLS_PRIVATE = /信箱|郵件|mail|電話|手機|聯絡人|送出帳號/i; // 表頭符合這些字的欄位不會公開
 const ALLOWED_EXT = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'txt', 'csv', 'jpg', 'jpeg', 'png', 'gif', 'heic', 'webp'];
@@ -65,6 +69,7 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.type === 'meetings') return meetingsOut_();
   if (e && e.parameter && e.parameter.type === 'live') return liveOut_();
   if (e && e.parameter && e.parameter.type === 'people') return peopleOut_();
+  if (e && e.parameter && e.parameter.type === 'history') return historyOut_();
   const cache = CacheService.getScriptCache();
   const hit = cache.get('bills_v1');
   if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
@@ -79,6 +84,25 @@ function doGet(e) {
     return ContentService.createTextOutput(out).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return reply({ ok: false, error: '讀取議案失敗' });
+  }
+}
+
+/** 歷史議案（公開）：回傳「歷史議案」工作表，同樣拿掉信箱等個資欄位；資料不常變動，快取 6 小時 */
+function historyOut_() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('history_v1');
+  if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
+  try {
+    const ss = BILLS_SPREADSHEET_ID ? SpreadsheetApp.openById(BILLS_SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ss.getSheetByName(HISTORY_SHEET);
+    if (!sh || sh.getLastRow() < 2) return reply({ ok: false, error: '找不到「' + HISTORY_SHEET + '」工作表' });
+    const all = sh.getDataRange().getDisplayValues();
+    const keep = all[0].map((h, i) => [h, i]).filter(x => String(x[0]).trim() && !BILLS_PRIVATE.test(x[0])).map(x => x[1]);
+    const out = JSON.stringify({ ok: true, values: all.map(r => keep.map(i => r[i])) });
+    try { cache.put('history_v1', out, 21600); } catch (err) {} // 超過 100KB 放不進快取也沒關係
+    return ContentService.createTextOutput(out).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return reply({ ok: false, error: '讀取歷史議案失敗' });
   }
 }
 
