@@ -770,6 +770,9 @@ dialog.gwpv[open]{display:flex;flex-direction:column}
     <h1>公文生成</h1>
     <p class="intro">製作「函」與「令」：填寫、儲存草稿、預覽，再下載 A4 PDF。預覽、儲存與下載草稿都不會取號、用印、寄送或登記發文。</p>
   </header>
+  <div class="gwwarn" id="gwMobile" hidden style="margin-top:28px;font-size:17px"><b>請改用電腦操作公文生成。</b><br>公文 PDF 必須使用電腦內建的「標楷體」產生，手機與平板沒有這個字型，因此無法在手機上製作公文。請用 Windows 或 Mac 電腦的 Chrome、Edge 開啟議會服務，登入會內系統後再使用。</div>
+  <div id="gwDesk">
+  <div class="gwfont" id="gwFont1" style="margin-top:28px"></div>
   <div class="notice" id="gwOrgBox" style="margin-top:28px"><div class="sub">發文機關</div><div class="gwagency" id="gwAgency">讀取中…</div><div class="sub" id="gwAcct"></div></div>
   <div class="gwwarn" id="gwMissing" hidden style="margin-top:16px"></div>
   <p class="err" id="gwDocsErr" role="alert"></p>
@@ -781,6 +784,7 @@ dialog.gwpv[open]{display:flex;flex-direction:column}
   <h2 class="gwh2">繼續編輯草稿</h2>
   <div class="row" role="group" aria-label="依狀態篩選" id="gwFilter" style="margin-top:12px"></div>
   <div class="gwlist" id="gwList" aria-live="polite"></div>
+  </div>
 </div>
 
 <!-- ====== 公文生成：編輯 ====== -->
@@ -792,6 +796,7 @@ dialog.gwpv[open]{display:flex;flex-direction:column}
   </header>
   <div class="gwed">
     <div class="notice"><div class="sub">發文機關（依登入帳號自動帶入）</div><div class="gwagency" id="gwAgency2"></div></div>
+    <div class="gwfont" id="gwFont2"></div>
     <div class="gwinfo" id="gwSealedBox" hidden></div>
     <fieldset id="gwFs">
       <!-- 函與令共用 -->
@@ -1134,6 +1139,7 @@ dialog.gwpv[open]{display:flex;flex-direction:column}
 </dialog>
 
 <script src="gongwen-core.js"></script>
+<script src="gongwen-pdf.js"></script>
 <script>
 /* ★ 設定一：議案資料來源。貼上「發布到網路」的 CSV 網址（設定二 FORM_API_URL 在檔案下方「表單共用」）
    取得方式：試算表 → 檔案 → 分享 → 發布到網路 → 選「議案」工作表與「逗號分隔值 (.csv)」→ 發布 */
@@ -1825,6 +1831,7 @@ function route() {
   }
   if (h.indexOf('doc/') === 0) {
     if (!isMember()) { afterLogin = h; show('mlogin'); return; }
+    if (gwIsMobile()) { go('docs'); return; }
     if (PAGE_ROLES.docs.indexOf(getRole()) === -1) { memberNote = '您的帳號身分（' + (getRole() || '未設定') + '）不能使用公文生成。'; go('member'); return; }
     let p = h.slice(4); try { p = decodeURIComponent(p); } catch (e) {}
     show('doc'); gwOpenDoc(p); return;
@@ -2627,10 +2634,52 @@ async function gwPost(data) {
   if (!out.ok) { const e = new Error(out.error || '操作失敗，請稍後再試。'); e.problems = out.problems; e.conflict = out.conflict; throw e; }
   return out;
 }
-function gwBlob(b64) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'application/pdf' }); }
-function gwSaveFile(b64, name) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(gwBlob(b64)); a.download = name || '公文.pdf';
+function gwBytes(b64) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+function gwBlob(bytes) { return new Blob([typeof bytes === 'string' ? gwBytes(bytes) : bytes], { type: 'application/pdf' }); }
+/** 下載 PDF；bytes 可以是 Uint8Array 或 base64 字串 */
+function gwSaveFile(bytes, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(gwBlob(bytes)); a.download = name || '公文.pdf';
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+function gwFileName(tail) {
+  const c = GWS.cur;
+  return (c.content.kind || '函') + '_' + String(GW.docTitle(c.content)).replace(/[\\/:*?"<>|｜]/g, '_').slice(0, 40) + '_' + c.id + '_v' + c.rev + tail + '.pdf';
+}
+/** 手機、平板一律不提供公文生成（沒有標楷體） */
+function gwIsMobile() {
+  const ua = navigator.userAgent || '';
+  if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
+  if (/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(ua)) return true;
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1; // iPadOS 會偽裝成 Mac
+}
+// ---------- 標楷體（第一次使用時讀取電腦字型，存在這台電腦的瀏覽器裡） ----------
+let gwFontInfo = null;
+async function gwFontUi() {
+  gwFontInfo = await GWPDF.fontReady();
+  const html = gwFontInfo
+    ? '<div class="sub">PDF 字型：<b>標楷體</b>（已從這台電腦讀取：' + esc(gwFontInfo.name) + '）</div>'
+    : '<div class="gwwarn"><b>第一次使用請先讀取標楷體。</b>公文 PDF 會用這台電腦內建的標楷體產生，字型只存在這台電腦的瀏覽器，不會上傳。' +
+      '<div class="btnrow" style="margin-top:12px">' + (GWPDF.canQuerySystem() ? '<button type="button" class="primary" data-font="sys" style="margin-top:0">讀取電腦的標楷體</button>' : '') +
+      '<label class="secbtn" style="cursor:pointer">選擇字型檔…<input type="file" accept=".ttf" data-font="file" hidden></label></div>' +
+      '<div class="sub" style="margin-top:8px">按「讀取」後，瀏覽器會詢問是否允許存取字型，請按「允許」。手動選擇時，Windows 的標楷體在 C:\\Windows\\Fonts\\kaiu.ttf。</div>' +
+      '<p class="err" data-font-err role="alert"></p></div>';
+  document.querySelectorAll('.gwfont').forEach((el) => { el.innerHTML = html; });
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-font="sys"]'); if (!b) return;
+  const box = b.closest('.gwfont'), msg = box.querySelector('[data-font-err]');
+  b.disabled = true; b.textContent = '讀取中…'; msg.textContent = '';
+  GWPDF.loadSystemFont().then(gwFontUi, (err) => { msg.textContent = err.message; b.disabled = false; b.textContent = '讀取電腦的標楷體'; });
+});
+document.addEventListener('change', (e) => {
+  const inp = e.target.closest('[data-font="file"]'); if (!inp) return;
+  const msg = inp.closest('.gwfont').querySelector('[data-font-err]'); msg.textContent = '讀取中…';
+  GWPDF.loadFontFile(inp.files[0]).then(gwFontUi, (err) => { msg.textContent = err.message; });
+});
+async function gwNeedFont() {
+  if (await GWPDF.fontReady()) return;
+  await gwFontUi();
+  const e = new Error('尚未讀取標楷體，無法產生 PDF。請先按上方的「讀取電腦的標楷體」。'); throw e;
 }
 function gwAsk(title, text, okText) {
   return new Promise((resolve) => {
@@ -2653,6 +2702,10 @@ async function gwLoadInit(force) {
 // ---------- 入口與草稿清單 ----------
 const GW_FILTERS = [['all', '全部'], ['草稿', '草稿'], ['已用印', '已用印']];
 async function gwOpenDocs() {
+  const mobile = gwIsMobile();
+  $('gwMobile').hidden = !mobile; $('gwDesk').hidden = mobile;
+  if (mobile) return;
+  gwFontUi();
   $('gwDocsErr').textContent = ''; $('gwList').innerHTML = '<div class="sub">讀取中…</div>';
   try {
     await gwLoadInit(true);
@@ -2680,6 +2733,7 @@ function gwBlank(kind) {
 }
 async function gwOpenDoc(param) {
   $('gwErr').innerHTML = ''; GWS.dirty = false; GWS.pv = null; GWS.sealReq = null;
+  gwFontUi();
   $('gwFs').disabled = true; $('gwBar').innerHTML = ''; $('gwStatus').textContent = '讀取中…';
   try {
     await gwLoadInit(false);
@@ -2860,33 +2914,47 @@ async function gwSave() {
   if (location.hash !== '#' + GWS.hash) history.replaceState(null, '', '#' + GWS.hash);
   gwStatus();
 }
+/** 產生未用印 PDF：先儲存，再由後端核對版本與必填，最後在這台電腦用標楷體排版 */
 async function gwPdf(purpose) {
+  await gwNeedFont();
   if (GWS.dirty || !GWS.cur.id) await gwSave();
-  return gwPost({ type: 'docPdf', id: GWS.cur.id, rev: GWS.cur.rev, purpose: purpose });
+  await gwPost({ type: 'docCheck', id: GWS.cur.id, rev: GWS.cur.rev, purpose: purpose });
+  const r = await GWPDF.render(GWS.cur.content, GWS.init.org, null);
+  return { bytes: r.bytes, rev: GWS.cur.rev, name: gwFileName('（草稿）') };
 }
 function gwPreview(out, canSealThis) {
   if (GWS.pv && GWS.pv.url) URL.revokeObjectURL(GWS.pv.url);
-  const url = URL.createObjectURL(gwBlob(out.pdf));
+  const url = URL.createObjectURL(gwBlob(out.bytes));
   GWS.pv = { url: url, out: out, rev: out.rev };
   $('gwPvF').src = url; $('gwPvOpen').href = url;
   $('gwPvT').textContent = canSealThis ? '用印前確認：第 ' + out.rev + ' 版' : '公文預覽（第 ' + out.rev + ' 版）';
   $('gwPvP').textContent = canSealThis
     ? '請確認內容無誤。按「確認用印並匯出」會以本機關「' + (GWS.init.sealName || '關防') + '」為這一版用印並留存 PDF；用印後內容鎖定，不代表已寄送或完成發文登記。'
-    : '這就是下載的 PDF（未用印）。手機若只顯示第一頁，請按「在新分頁開啟」。';
+    : '這就是下載的 PDF（未用印，標楷體）。';
   $('gwPvSeal').hidden = !canSealThis;
   $('gwPv').showModal();
 }
 $('gwPvClose').addEventListener('click', () => $('gwPv').close());
-$('gwPvDown').addEventListener('click', () => { if (GWS.pv) gwSaveFile(GWS.pv.out.pdf, GWS.pv.out.name); });
+$('gwPvDown').addEventListener('click', () => { if (GWS.pv) gwSaveFile(GWS.pv.out.bytes, GWS.pv.out.name); });
 $('gwPvSeal').addEventListener('click', async () => {
   const btn = $('gwPvSeal'); if (btn.disabled) return;
   const rev = GWS.pv.rev;
   if (!GWS.sealReq || GWS.sealReq.rev !== rev || GWS.sealReq.id !== GWS.cur.id) GWS.sealReq = { id: GWS.cur.id, rev: rev, key: gwNewId() };
   btn.disabled = true; btn.textContent = '用印中…';
   try {
-    const out = await gwPost({ type: 'docSeal', id: GWS.cur.id, rev: rev, requestId: GWS.sealReq.key });
+    // 第一段：後端核對帳號、機關、版本後，才提供本機關的關防印圖
+    const begin = await gwPost({ type: 'docSealBegin', id: GWS.cur.id, rev: rev, requestId: GWS.sealReq.key });
+    let out, bytes = null;
+    if (begin.done) out = { sealId: begin.sealId, repeated: true };
+    else {
+      // 第二段：在這台電腦以標楷體排版並疊印，上傳留存
+      const r = await GWPDF.render(GWS.cur.content, GWS.init.org, Object.assign({ png: gwBytes(begin.png) }, begin.place));
+      bytes = r.bytes;
+      out = await gwPost({ type: 'docSealCommit', id: GWS.cur.id, rev: rev, requestId: GWS.sealReq.key, pdf: GWPDF.toBase64(bytes) });
+    }
     $('gwPv').close();
-    gwSaveFile(out.pdf, out.name);
+    if (bytes && !out.repeated) gwSaveFile(bytes, gwFileName('（用印 ' + out.sealId + '）'));
+    else { const o = await gwPost({ type: 'docSealPdf', sealId: out.sealId }); gwSaveFile(o.pdf, o.name); }
     GWS.sealReq = null;
     await gwOpenDoc(GWS.cur.id);
     $('gwErr').innerHTML = '<div class="gwinfo">已用印（' + esc(out.sealId) + '），用印 PDF 已下載並留存。' + (out.repeated ? '（這次操作先前已完成，未重複用印。）' : '') + '</div>';
@@ -2898,7 +2966,7 @@ $('gwBar').addEventListener('click', (e) => {
   const act = b.dataset.act;
   if (act === 'save') gwRun(b, '儲存中…', async () => { await gwSave(); $('gwErr').innerHTML = '<div class="gwinfo">已儲存（第 ' + GWS.cur.rev + ' 版）。</div>'; });
   if (act === 'preview') gwRun(b, '產生中…', async () => gwPreview(await gwPdf('preview'), false));
-  if (act === 'download') gwRun(b, '產生中…', async () => { const o = await gwPdf('download'); gwSaveFile(o.pdf, o.name); });
+  if (act === 'download') gwRun(b, '產生中…', async () => { const o = await gwPdf('download'); gwSaveFile(o.bytes, o.name); });
   if (act === 'seal') gwRun(b, '產生中…', async () => gwPreview(await gwPdf('preview'), true));
   if (act === 'sealpdf') gwRun(b, '下載中…', async () => { const o = await gwPost({ type: 'docSealPdf', sealId: GWS.cur.sealId }); gwSaveFile(o.pdf, o.name); });
   if (act === 'copy') gwRun(b, '建立中…', async () => { const o = await gwPost({ type: 'docCopy', id: GWS.cur.id, createKey: gwNewId() }); go('doc/' + o.id); });

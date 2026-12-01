@@ -1,0 +1,216 @@
+/**
+ * 公文生成：在瀏覽器產生 A4 PDF（標楷體）
+ *
+ * - 字型：讀取這台電腦內建的「標楷體」（Windows：kaiu.ttf），只在本機使用並暫存在瀏覽器（IndexedDB），不會上傳。
+ *   英文與阿拉伯數字用 Times New Roman（政府文書格式參考規範）。PDF 內嵌字型子集，文字可選取、可搜尋。
+ * - 版面：依 gongwen-core.js 的版面模型（GW.layout）排版、換行、分頁，頁尾加「第 N 頁，共 M 頁」。
+ * - 用印：關防印圖由後端核對權限後才提供，疊在版面模型標記的位置（跨頁也只印一次）。
+ * - 元件：pdf-lib、fontkit 由 jsDelivr 載入，固定版本並核對 SRI 雜湊值。
+ */
+var GWPDF = (function () {
+  'use strict';
+  var LIBS = [
+    { src: 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', sri: 'sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI', global: 'PDFLib' },
+    { src: 'https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js', sri: 'sha384-2p6U+1mmqF10USehFeRiyG2ESG9FwIqN+jxULn5w9jjQIihSn9Pt13dVCn/Hawjn', global: 'fontkit' }
+  ];
+  var KAI_RE = /DFKaiShu|DFKai-SB|標楷體|BiauKai/i;
+
+  function err(msg, code) { var e = new Error(msg); e.code = code; return e; }
+
+  // ---------- 載入元件 ----------
+  var libsP = null;
+  function loadLibs() {
+    if (libsP) return libsP;
+    libsP = Promise.all(LIBS.map(function (l) {
+      if (window[l.global]) return Promise.resolve();
+      return new Promise(function (res, rej) {
+        var s = document.createElement('script');
+        s.src = l.src; s.integrity = l.sri; s.crossOrigin = 'anonymous'; s.async = true;
+        s.onload = function () { res(); };
+        s.onerror = function () { rej(err('無法載入 PDF 元件，請確認網路後重新整理再試。', 'lib')); };
+        document.head.appendChild(s);
+      });
+    })).catch(function (e) { libsP = null; throw e; });
+    return libsP;
+  }
+
+  // ---------- 標楷體（本機讀取，暫存在 IndexedDB） ----------
+  var DB = 'gongwen', STORE = 'fonts', KEY = 'kai', kai = null;
+  function idb() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore(STORE); };
+      r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
+    });
+  }
+  function cacheGet() {
+    return idb().then(function (db) {
+      return new Promise(function (res) {
+        var q = db.transaction(STORE).objectStore(STORE).get(KEY);
+        q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); };
+      });
+    }).catch(function () { return null; });
+  }
+  function cachePut(v) {
+    return idb().then(function (db) {
+      return new Promise(function (res) {
+        var t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).put(v, KEY);
+        t.oncomplete = function () { res(); }; t.onerror = function () { res(); };
+      });
+    }).catch(function () {});
+  }
+  function isTtc(bytes) { return bytes[0] === 0x74 && bytes[1] === 0x74 && bytes[2] === 0x63 && bytes[3] === 0x66; } // 'ttcf'
+  function accept(name, bytes) {
+    if (isTtc(bytes)) throw err('這個字型檔是字型集合（.ttc），無法直接使用。請在 Windows 電腦上操作，或選擇 kaiu.ttf。', 'ttc');
+    kai = { name: name, bytes: bytes };
+    return cachePut(kai).then(function () { return kai; });
+  }
+  /** 已讀取過標楷體？（不跳出任何提示） */
+  function fontReady() {
+    if (kai) return Promise.resolve(kai);
+    return cacheGet().then(function (c) { if (c && c.bytes) kai = c; return kai; });
+  }
+  function canQuerySystem() { return typeof window.queryLocalFonts === 'function'; }
+  /** 讀取電腦內建的標楷體（要在按鈕的點擊事件中直接呼叫，瀏覽器會詢問是否允許存取字型） */
+  function loadSystemFont() {
+    if (!canQuerySystem()) return Promise.reject(err('這個瀏覽器不能直接讀取電腦字型，請改用 Chrome 或 Edge，或手動選擇字型檔。', 'api'));
+    return window.queryLocalFonts().then(function (list) {
+      var f = list.find(function (x) { return KAI_RE.test(x.postscriptName) || KAI_RE.test(x.fullName) || KAI_RE.test(x.family); });
+      if (!f) throw err('在這台電腦找不到標楷體。Windows 一般都有內建，請改用 Windows 電腦，或手動選擇字型檔。', 'missing');
+      return f.blob().then(function (b) { return b.arrayBuffer(); }).then(function (buf) { return accept(f.fullName, new Uint8Array(buf)); });
+    }, function () { throw err('沒有取得讀取字型的權限。請在瀏覽器網址列左側的設定允許「字型」，再按一次。', 'denied'); });
+  }
+  /** 手動選擇字型檔（kaiu.ttf） */
+  function loadFontFile(file) {
+    if (!file) return Promise.reject(err('沒有選擇檔案', 'file'));
+    if (file.size < 1e6) return Promise.reject(err('這個檔案不像標楷體字型檔，請選擇 kaiu.ttf。', 'file'));
+    return file.arrayBuffer().then(function (buf) { return accept(file.name, new Uint8Array(buf)); });
+  }
+
+  // ---------- 換行（純函式，可測試） ----------
+  var HEAD_FORBID = /^[，。、；：？！）」』〉》】〕｝,.;:?!)\]}％%…—]/;  // 不可在行首
+  var TAIL_FORBID = /[（「『〈《【〔｛(\[{]$/;                       // 不可在行尾
+  function tokens(text) { return String(text).match(/[\x21-\x7E]+|\s|[\s\S]/g) || []; }
+  /**
+   * 依寬度斷行。widthOf(s) 回傳字串寬度（點）；w1＝首行可用寬度，w2＝續行可用寬度。
+   * 規則：中文逐字斷行；英數字串整段不拆（太長才拆）；標點避頭尾（行首標點把前一字一起帶下行）。
+   */
+  function wrap(text, widthOf, w1, w2) {
+    var out = [], cur = '', curW = 0, avail = w1, toks = tokens(text);
+    if (!toks.length) return [''];
+    function push() { out.push(cur.replace(/\s+$/, '')); avail = w2; }
+    for (var i = 0; i < toks.length; i++) {
+      var tok = toks[i], tw = widthOf(tok);
+      if (!cur || curW + tw <= avail + 0.01) {
+        if (!cur && /^\s$/.test(tok) && out.length) continue; // 行首空白略過
+        if (!cur && tw > avail && tok.length > 1) { toks.splice.apply(toks, [i, 1].concat(tok.split(''))); i--; continue; } // 過長英數字串拆字
+        cur += tok; curW += tw; continue;
+      }
+      if (tw > avail && tok.length > 1) { toks.splice.apply(toks, [i, 1].concat(tok.split(''))); i--; continue; }
+      var carry = '';
+      if (HEAD_FORBID.test(tok) && cur.length > 1) { carry = cur.slice(-1); cur = cur.slice(0, -1); }
+      while (cur.length > 1 && TAIL_FORBID.test(cur)) { carry = cur.slice(-1) + carry; cur = cur.slice(0, -1); }
+      push();
+      cur = /^\s$/.test(tok) && !carry ? '' : carry + tok;
+      curW = widthOf(cur);
+    }
+    out.push(cur);
+    return out;
+  }
+
+  /**
+   * 版面模型 → 每頁的行（座標以頁面左上角為原點，單位：點）。measure(text, size) 回傳寬度。
+   * 回傳 { pages: [[{x, top, lh, size, text}]], anchor: {page, x, top} | null }
+   */
+  function paginate(blocks, measure) {
+    var P = GW.PAGE, top = P.margin, bottom = P.height - P.margin, cw = P.content;
+    var pages = [[]], y = top, anchor = null;
+    function newPage() { pages.push([]); y = top; }
+    blocks.forEach(function (b, bi) {
+      var lh = b.lineHeight, wOf = function (s) { return measure(s, b.size); };
+      var lines = b.text ? wrap(b.text, wOf, cw - b.first, cw - b.indent) : [''];
+      if (y > top) y += b.before;
+      // 段名（說明：、辦法：）不單獨留在頁尾：至少要放得下下一段的第一行
+      var need = lh * (b.keepNext ? lines.length + 1 : 1);
+      if (y + need > bottom && y > top) newPage();
+      lines.forEach(function (t, li) {
+        if (y + lh > bottom) newPage();
+        var x = P.margin + (li === 0 ? b.first : b.indent);
+        if (b.align === 'center') x = P.margin + (cw - measure(t, b.size)) / 2;
+        else if (b.align === 'right') x = P.margin + cw - measure(t, b.size);
+        pages[pages.length - 1].push({ x: x, top: y, lh: lh, size: b.size, text: t, block: bi });
+        if (li === 0 && !anchor && / sealAnchor|^sealAnchor/.test(b.tag)) anchor = { page: pages.length - 1, x: P.margin, top: y };
+        y += lh;
+      });
+      y += b.after;
+    });
+    if (pages.length > 1 && !pages[pages.length - 1].length) pages.pop();
+    return { pages: pages, anchor: anchor };
+  }
+  function runs(text) { return String(text).match(/[\x20-\x7E]+|[^\x20-\x7E]+/g) || []; }
+
+  // ---------- 產生 PDF ----------
+  /**
+   * doc：公文內容；org：機關設定（公開欄位）；seal：null 或 { png: Uint8Array, w, h, x, y }（毫米）
+   * 回傳 Promise<{ bytes: Uint8Array, pages: number }>
+   */
+  function render(doc, org, seal) {
+    return Promise.all([loadLibs(), fontReady()]).then(function (r) {
+      var font = r[1];
+      if (!font) throw err('尚未讀取標楷體。請先按「讀取電腦的標楷體」。', 'nofont');
+      var L = window.PDFLib, P = GW.PAGE;
+      return L.PDFDocument.create().then(function (pdf) {
+        pdf.registerFontkit(window.fontkit);
+        return Promise.all([pdf.embedFont(font.bytes, { subset: true }), pdf.embedFont(L.StandardFonts.TimesRoman)]).then(function (fs) {
+          var kaiF = fs[0], tnr = fs[1], cache = {};
+          function cw(ch, size) { var k = ch + '|' + size; if (!(k in cache)) cache[k] = kaiF.widthOfTextAtSize(ch, size); return cache[k]; }
+          function measure(text, size) {
+            var w = 0;
+            runs(text).forEach(function (r) {
+              if (/^[\x20-\x7E]/.test(r)) w += tnr.widthOfTextAtSize(r, size);
+              else for (var i = 0; i < r.length; i++) w += cw(r[i], size);
+            });
+            return w;
+          }
+          function draw(page, text, x, baseline, size) {
+            runs(text).forEach(function (r) {
+              var ascii = /^[\x20-\x7E]/.test(r), f = ascii ? tnr : kaiF;
+              if (r.trim()) page.drawText(r, { x: x, y: P.height - baseline, size: size, font: f, color: L.rgb(0, 0, 0) });
+              x += ascii ? tnr.widthOfTextAtSize(r, size) : measure(r, size);
+            });
+          }
+          var lay = paginate(GW.layout(doc, org), measure), n = lay.pages.length;
+          var pages = lay.pages.map(function (lines, pi) {
+            var page = pdf.addPage([P.width, P.height]);
+            lines.forEach(function (ln) { draw(page, ln.text, ln.x, ln.top + (ln.lh - ln.size) / 2 + ln.size * 0.86, ln.size); });
+            var foot = '第 ' + (pi + 1) + ' 頁，共 ' + n + ' 頁';
+            draw(page, foot, (P.width - measure(foot, 10)) / 2, P.height - P.margin / 2, 10);
+            return page;
+          });
+          pdf.setTitle(GW.docTitle(doc)); pdf.setSubject((org.fullName || '') + ' ' + (doc.kind || ''));
+          pdf.setCreator('議會服務 公文生成'); pdf.setProducer('pdf-lib'); pdf.setLanguage('zh-TW');
+          var sealP = Promise.resolve();
+          if (seal) {
+            if (!lay.anchor) throw err('找不到用印位置。', 'anchor');
+            var mm = function (v) { return v / 25.4 * 72; };
+            sealP = pdf.embedPng(seal.png).then(function (img) {
+              var a = lay.anchor, w = mm(seal.w), h = mm(seal.h);
+              pages[a.page].drawImage(img, { x: a.x + mm(seal.x), y: P.height - (a.top + mm(seal.y)) - h, width: w, height: h });
+            });
+          }
+          return sealP.then(function () { return pdf.save(); }).then(function (bytes) { return { bytes: bytes, pages: n }; });
+        });
+      });
+    });
+  }
+
+  function toBase64(bytes) {
+    var s = '', CH = 0x8000;
+    for (var i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    return btoa(s);
+  }
+
+  return { loadLibs: loadLibs, fontReady: fontReady, canQuerySystem: canQuerySystem, loadSystemFont: loadSystemFont, loadFontFile: loadFontFile,
+    wrap: wrap, paginate: paginate, render: render, toBase64: toBase64 };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = GWPDF;
