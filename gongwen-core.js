@@ -164,6 +164,10 @@ var GW = (function () {
       var all = [doc.receiver, doc.subject, doc.fileNo, doc.keepYears, doc.docNo, doc.secretCond]
         .concat(list(doc.attachments), list(doc.mainCopies), list(doc.ccCopies), flatten(doc.explain).map(function (x) { return x.text; }), flatten(doc.measures).map(function (x) { return x.text; }));
       need(!all.some(function (x) { return PLACEHOLDER.test(s(x)); }), 'body', '內容仍有〔　〕占位文字，請補填');
+    } else if (doc.kind === '公告') {
+      need(t(doc.subject), 'subject', '請填寫主旨');
+      var allG = [doc.subject, doc.basis, doc.fileNo, doc.keepYears, doc.docNo].concat(list(doc.attachments), flatten(doc.notices).map(function (x) { return x.text; }));
+      need(!allG.some(function (x) { return PLACEHOLDER.test(s(x)); }), 'body', '內容仍有〔　〕占位文字，請補填');
     } else if (doc.kind === '令') {
       var f = doc.order || {};
       need(ORDER_TYPES.indexOf(f.orderType) !== -1, 'orderType', '請選擇令的類別');
@@ -205,12 +209,12 @@ var GW = (function () {
     return P(label + text, size, { indent: base + labelEm(label) * size, first: base, before: opt.before, after: opt.after, tag: opt.tag, keepNext: opt.keepNext });
   }
   /** 說明／辦法段落：只有一項且沒有子項時，文字緊接段名；否則另列縮格 */
-  function section(name, items, out) {
+  function section(name, items, out, firstIndent) {
     var flat = flatten(items), size = SIZE.main;
     if (!flat.length) return;
     if (flat.length === 1) { out.push(labeled(name + '：', flat[0].text, size, { tag: 'section' })); return; }
     out.push(P(name + '：', size, { keepNext: true, tag: 'section' }));
-    var starts = [ITEM_FIRST_INDENT * size];
+    var starts = [(firstIndent != null ? firstIndent : ITEM_FIRST_INDENT) * size];
     flat.forEach(function (it) {
       var start = starts[it.level];
       if (start == null) start = starts[starts.length - 1];
@@ -230,7 +234,7 @@ var GW = (function () {
     // 機關全銜＋文別：20 點字置中
     out.push(P(t(org.fullName) + '　函', SIZE.title, { align: 'center', after: 6, tag: 'title' }));
     // 地址、聯絡方式：12 點字，從版面中線起
-    [['地址：', org.address], ['承辦人：', org.contact], ['電話：', org.phone], ['傳真：', org.fax], ['電子信箱：', org.email]].forEach(function (r) {
+    [['地址：', org.address], ['承辦人：', doc.contact], ['電話：', org.phone], ['傳真：', org.fax], ['電子信箱：', org.email]].forEach(function (r) {
       if (t(r[1])) out.push(labeled(r[0], t(r[1]), SIZE.info, { indent: half, tag: 'contact' }));
     });
     out.push(labeled('受文者：', t(doc.receiver), SIZE.main, { before: 12, after: 4, tag: 'receiver' }));
@@ -268,12 +272,33 @@ var GW = (function () {
     return out;
   }
 
-  function layout(doc, org) { return doc && doc.kind === '令' ? layoutLing(doc, org || {}) : layoutHan(doc || {}, org || {}); }
+  /** 公告：主旨、依據、公告事項；印信蓋在發文資訊右方（留足印信高度再接主旨），文末署名 */
+  function layoutGong(doc, org) {
+    var out = [];
+    out.push(P('檔　　號：' + t(doc.fileNo), SIZE.ref, { indent: PAGE.content * 0.62, tag: 'fileNo' }));
+    out.push(P('保存年限：' + t(doc.keepYears), SIZE.ref, { indent: PAGE.content * 0.62, after: 6, tag: 'keepYears' }));
+    out.push(P(t(org.fullName) + '　公告', SIZE.title, { align: 'center', after: 6, tag: 'title' }));
+    out.push(labeled('發文日期：', rocDate(doc.date), SIZE.info, { tag: 'date sealAnchor' }));
+    out.push(labeled('發文字號：', t(doc.docNo), SIZE.info, { tag: 'docNo' }));
+    out.push(labeled('附件：', list(doc.attachments).join('、'), SIZE.info, { tag: 'attachments' }));
+    // 印信約 4 公分見方，蓋在上面三行的右方；三行不夠高就補空白，避免壓到主旨
+    out.push(P('', SIZE.info, { after: Math.max(10, 4.5 * CM - LINE[12] * 3 - LINE[12]), tag: 'gap' }));
+    out.push(labeled('主旨：', t(doc.subject), SIZE.main, { tag: 'subject' }));
+    if (t(doc.basis)) out.push(labeled('依據：', t(doc.basis), SIZE.main, { tag: 'basis' }));
+    section('公告事項', doc.notices, out, 0);
+    out.push(P(t(org.signGong), SIZE.sign, { indent: PAGE.content * 0.4, before: 40, after: t(org.signGong) ? 0 : SIGN_BLANK, tag: 'sign' }));
+    return out;
+  }
+
+  function layout(doc, org) {
+    doc = doc || {}; org = org || {};
+    return doc.kind === '令' ? layoutLing(doc, org) : doc.kind === '公告' ? layoutGong(doc, org) : layoutHan(doc, org);
+  }
 
   /** 用印位置預設值（毫米，相對於錨點段落左上角；可在「公文機關設定」改） */
   function defaultSealPos(kind, wMm) {
     var contentMm = PAGE.content / CM * 10;
-    return kind === '令' ? { x: contentMm - wMm, y: 0 } : { x: contentMm - wMm, y: -10 };
+    return kind === '令' || kind === '公告' ? { x: contentMm - wMm, y: 0 } : { x: contentMm - wMm, y: -10 };
   }
 
   return {

@@ -407,7 +407,7 @@ dialog.cf::backdrop{background:rgba(29,34,48,.55)}
 @media (prefers-reduced-motion:reduce){#splash img,#splash .dots,#splash .dots i{animation:none}#splash,#splash img{transition:opacity .2s}#splash.out img{transform:none}}
 /* ====== 公文生成 ====== */
 .gwagency{font-family:'Noto Serif TC','Noto Serif CJK TC','Songti TC','PMingLiU',serif;font-size:22px;font-weight:700}
-.gwnew{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:20px}
+.gwnew{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:20px}
 @media (max-width:640px){.gwnew{grid-template-columns:1fr}}
 .gwnew button{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:24px 28px;border:2px solid var(--ink);border-radius:4px;background:transparent;color:var(--ink);text-align:left;cursor:pointer;font-family:inherit}
 .gwnew button:hover{background:var(--paper)}
@@ -780,6 +780,7 @@ dialog.gwpv[open]{display:flex;flex-direction:column}
   <div class="gwnew">
     <button type="button" data-new="函"><span class="big">函</span><span class="d">對外行文：受文者、主旨、說明、辦法、正副本。</span></button>
     <button type="button" data-new="令"><span class="big">令</span><span class="d">人事任命、法規制定、修正、廢止；依欄位自動產生令文。</span></button>
+    <button type="button" data-new="公告"><span class="big">公告</span><span class="d">對公眾宣布事項：主旨、依據、公告事項。</span></button>
   </div>
   <h2 class="gwh2">繼續編輯草稿</h2>
   <div class="row" role="group" aria-label="依狀態篩選" id="gwFilter" style="margin-top:12px"></div>
@@ -819,17 +820,22 @@ dialog.gwpv[open]{display:flex;flex-direction:column}
       </div>
 
       <!-- 函 -->
-      <div class="gwgrp" data-only="函">
-        <h2>受文者與正文</h2>
-        <div class="fld"><label for="gwReceiver">受文者（本份） <span class="req">*</span></label>
+      <div class="gwgrp" data-only="函 公告">
+        <h2>正文</h2>
+        <div class="fld" data-only="函"><label for="gwReceiver">受文者（本份） <span class="req">*</span></label>
           <div class="sub" id="gwRecHint">印在文首「受文者」。分送多個單位時，每一份填該份的受文者；文末的正本、副本清單另外填寫。</div>
           <input class="in" id="gwReceiver" data-k="receiver" list="gwRecList" aria-describedby="gwRecHint" autocomplete="off"><datalist id="gwRecList"></datalist></div>
+        <div class="fld" data-only="函"><label for="gwContact">承辦人</label><div class="sub" id="gwContactHint">印在地址下方，例如「秘書處 王○○」。留空就不印這一行。</div>
+          <input class="in" id="gwContact" data-k="contact" aria-describedby="gwContactHint" autocomplete="off"></div>
         <div class="fld"><label for="gwAtt">附件</label><div class="sub" id="gwAttHint">一行填一個附件名稱。第一版只列示名稱，不上傳檔案。</div>
           <textarea class="in" id="gwAtt" data-list="attachments" rows="2" aria-describedby="gwAttHint"></textarea></div>
         <div class="fld"><label for="gwSubject">主旨 <span class="req">*</span></label><textarea class="in" id="gwSubject" data-k="subject" rows="3"></textarea></div>
-        <div class="fld"><span class="lb" id="gwExpL">說明</span><div class="sub">可不填；只有一項且沒有子項時，公文上緊接「說明：」書寫、不加項次。</div>
+        <div class="fld" data-only="公告"><label for="gwBasis">依據</label><div class="sub" id="gwBasisHint">可不填；例如法規條次或會議決議。</div><textarea class="in" id="gwBasis" data-k="basis" rows="2" aria-describedby="gwBasisHint"></textarea></div>
+        <div class="fld" data-only="公告"><span class="lb" id="gwNotL">公告事項</span><div class="sub">可不填；只有一項且沒有子項時，緊接「公告事項：」書寫、不加項次。</div>
+          <div class="gwtree" id="gwNotices" data-tree="notices" aria-labelledby="gwNotL"></div></div>
+        <div class="fld" data-only="函"><span class="lb" id="gwExpL">說明</span><div class="sub">可不填；只有一項且沒有子項時，公文上緊接「說明：」書寫、不加項次。</div>
           <div class="gwtree" id="gwExplain" data-tree="explain" aria-labelledby="gwExpL"></div></div>
-        <div class="fld"><span class="lb" id="gwMeaL">辦法</span><div class="sub">可不填；未填就不印「辦法」。</div>
+        <div class="fld" data-only="函"><span class="lb" id="gwMeaL">辦法</span><div class="sub">可不填；未填就不印「辦法」。</div>
           <div class="gwtree" id="gwMeasures" data-tree="measures" aria-labelledby="gwMeaL"></div></div>
       </div>
       <div class="gwgrp" data-only="函">
@@ -2727,8 +2733,8 @@ document.querySelectorAll('[data-new]').forEach((b) => b.addEventListener('click
 
 // ---------- 編輯器 ----------
 function gwBlank(kind) {
-  return { kind: kind, fileNo: '', keepYears: '', date: '', docNo: '', speed: '普通件', secret: '普通', secretCond: '', receiver: '', attachments: [], subject: '',
-    explain: [], measures: [], mainCopies: [], ccCopies: [], order: { orderType: '', name: '', post: '', effDate: '', law: '', amendMode: '', articles: '' },
+  return { kind: kind, fileNo: '', keepYears: '', date: '', docNo: '', speed: '普通件', secret: '普通', secretCond: '', receiver: '', contact: '', attachments: [], subject: '',
+    explain: [], measures: [], basis: '', notices: [], mainCopies: [], ccCopies: [], order: { orderType: '', name: '', post: '', effDate: '', law: '', amendMode: '', articles: '' },
     body: '', bodyManual: false, bodyBase: '' };
 }
 async function gwOpenDoc(param) {
@@ -2737,7 +2743,7 @@ async function gwOpenDoc(param) {
   $('gwFs').disabled = true; $('gwBar').innerHTML = ''; $('gwStatus').textContent = '讀取中…';
   try {
     await gwLoadInit(false);
-    if (/^new-(函|令)$/.test(param)) {
+    if (/^new-(函|令|公告)$/.test(param)) {
       GWS.cur = { id: '', rev: 0, status: '草稿', content: gwBlank(param.slice(4)), createKey: gwNewId(), seals: [] };
     } else {
       const o = await gwPost({ type: 'docGet', id: param });
@@ -2753,14 +2759,14 @@ const gwC = () => GWS.cur.content;
 const gwLocked = () => GWS.cur && GWS.cur.status !== '草稿';
 function gwFill() {
   const c = gwC(), kind = c.kind;
-  $('gwTitle').textContent = kind === '令' ? '令' : '函';
-  document.querySelectorAll('#viewDoc [data-only]').forEach((el) => { el.hidden = el.dataset.only !== kind; });
+  $('gwTitle').textContent = kind;
+  document.querySelectorAll('#viewDoc [data-only]').forEach((el) => { el.hidden = el.dataset.only.split(' ').indexOf(kind) === -1; });
   document.querySelectorAll('#viewDoc [data-k]').forEach((el) => { el.value = c[el.dataset.k] || ''; });
   document.querySelectorAll('#viewDoc [data-list]').forEach((el) => { el.value = (c[el.dataset.list] || []).join('\n'); });
   document.querySelectorAll('#viewDoc [data-o]').forEach((el) => { el.value = c.order[el.dataset.o] || ''; });
   $('gwBody').value = c.body || '';
   $('gwPrefix').hidden = !(GWS.init.org.docNoPrefix);
-  gwTree('explain'); gwTree('measures'); gwOrderUi(); gwMisc(); gwStale();
+  gwTree('explain'); gwTree('measures'); gwTree('notices'); gwOrderUi(); gwMisc(); gwStale();
   $('gwFs').disabled = gwLocked();
   $('gwSealedBox').hidden = !gwLocked();
   $('gwSealedBox').textContent = gwLocked() ? '這份公文已用印（' + GWS.cur.sealId + '，第 ' + GWS.cur.rev + ' 版），內容已鎖定。要修改請按「另存為新草稿」；原用印版本與紀錄會保留。用印不代表已寄送或完成發文登記。' : '';
@@ -2812,7 +2818,7 @@ $('gwPrefix').addEventListener('click', () => {
 function gwNode(key, path) { let arr = gwC()[key], node = null; path.split('.').forEach((i) => { node = arr[+i]; arr = node.children; }); return node; }
 function gwParent(key, path) { const p = path.split('.'); const idx = +p.pop(); return { arr: p.length ? gwNode(key, p.join('.')).children : gwC()[key], idx: idx }; }
 function gwTree(key) {
-  const box = document.querySelector('[data-tree="' + key + '"]'), name = key === 'explain' ? '說明' : '辦法';
+  const box = document.querySelector('[data-tree="' + key + '"]'), name = { explain: '說明', measures: '辦法', notices: '公告事項' }[key];
   const render = (items, lv, base) => items.map((it, i) => {
     const path = base ? base + '.' + i : String(i), label = GW.itemLabel(lv, i + 1), n = items.length;
     return '<div class="gwit" style="--lv:' + lv + '"><div class="gwrow"><span class="gwlab" aria-hidden="true">' + label + '</span>' +

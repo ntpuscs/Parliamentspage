@@ -124,9 +124,14 @@ var GWPDF = (function () {
    */
   function paginate(blocks, measure) {
     var P = GW.PAGE, top = P.margin, bottom = P.height - P.margin, cw = P.content;
-    var pages = [[]], y = top, anchor = null;
+    var pages = [[]], y = top, anchor = null, hy = P.margin * 0.4;
     function newPage() { pages.push([]); y = top; }
     blocks.forEach(function (b, bi) {
+      // 檔號、保存年限：放在首頁上方留白處，不佔正文版面
+      if (b.tag === 'fileNo' || b.tag === 'keepYears') {
+        pages[0].push({ x: P.margin + b.first, top: hy, lh: b.lineHeight, size: b.size, text: b.text, block: bi });
+        hy += b.lineHeight; return;
+      }
       var lh = b.lineHeight, wOf = function (s) { return measure(s, b.size); };
       var lines = b.text ? wrap(b.text, wOf, cw - b.first, cw - b.indent) : [''];
       if (y > top) y += b.before;
