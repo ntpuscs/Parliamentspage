@@ -124,7 +124,7 @@ var GWPDF = (function () {
    */
   function paginate(blocks, measure) {
     var P = GW.PAGE, top = P.margin, bottom = P.height - P.margin, cw = P.content;
-    var pages = [[]], y = top, anchor = null, hy = P.margin * 0.4;
+    var pages = [[]], y = top, anchor = null, hy = P.margin * 0.3;
     function newPage() { pages.push([]); y = top; }
     blocks.forEach(function (b, bi) {
       // 檔號、保存年限：放在首頁上方留白處，不佔正文版面
@@ -136,7 +136,7 @@ var GWPDF = (function () {
       var lines = b.text ? wrap(b.text, wOf, cw - b.first, cw - b.indent) : [''];
       if (y > top) y += b.before;
       // 段名（說明：、辦法：）不單獨留在頁尾：至少要放得下下一段的第一行
-      var need = lh * (b.keepNext ? lines.length + 1 : 1);
+      var need = lh * (b.keepNext ? lines.length + 1 : 1) + (b.reserve || 0);
       if (y + need > bottom && y > top) newPage();
       lines.forEach(function (t, li) {
         if (y + lh > bottom) newPage();

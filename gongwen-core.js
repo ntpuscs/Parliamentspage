@@ -194,13 +194,17 @@ var GW = (function () {
   PAGE.content = PAGE.width - 2 * PAGE.margin;
   var SIZE = { title: 20, main: 16, info: 12, ref: 10, sign: 20 };
   var LINE = { 20: 36, 16: 28, 12: 18, 10: 12 }; // 行距（點）：20 點字 36、16 點字 28（規範）；12 點字 18 為本系統設定
+  var SEAL_MM = 65;    // 關防預設尺寸（毫米）；各機關可在「公文機關設定」改
+  var SEAL_TOP_GAP = 0; // 關防上緣離機關全銜下緣（毫米）
+  function mmPt(v) { return v / 25.4 * 72; }
+  function sealBox(org) { return { w: Number(org.sealW) || SEAL_MM, h: Number(org.sealH) || SEAL_MM }; }
   var SIGN_BLANK = 60; // 署名留空時，預留給首長親蓋簽字章的空白（點，約 2 公分）
   var ITEM_FIRST_INDENT = 2; // 說明、辦法「另列縮格」：第一層標號從第 2 字起（以 16 點字為單位）
 
   function P(text, size, opt) {
     opt = opt || {};
     return { text: s(text), size: size, align: opt.align || 'left', indent: opt.indent || 0, first: opt.first != null ? opt.first : (opt.indent || 0),
-      before: opt.before || 0, after: opt.after || 0, lineHeight: opt.lineHeight || LINE[size] || size * 1.5, keepNext: !!opt.keepNext, tag: opt.tag || '' };
+      before: opt.before || 0, after: opt.after || 0, lineHeight: opt.lineHeight != null ? opt.lineHeight : LINE[size] || size * 1.5, keepNext: !!opt.keepNext, reserve: opt.reserve || 0, tag: opt.tag || '' };
   }
   /** 「標題：內容」：續行與內容起點對齊（主旨、受文者、正本等） */
   function labeled(label, text, size, opt) {
@@ -229,8 +233,8 @@ var GW = (function () {
   function layoutHan(doc, org) {
     var out = [], half = PAGE.content * 0.5;
     // 檔號、保存年限：首頁右上方，10 點字
-    out.push(P('檔　　號：' + t(doc.fileNo), SIZE.ref, { indent: PAGE.content * 0.62, tag: 'fileNo' }));
-    out.push(P('保存年限：' + t(doc.keepYears), SIZE.ref, { indent: PAGE.content * 0.62, after: 6, tag: 'keepYears' }));
+    out.push(P('檔　　號：' + t(doc.fileNo), SIZE.ref, { indent: PAGE.content * 0.72, tag: 'fileNo' }));
+    out.push(P('保存年限：' + t(doc.keepYears), SIZE.ref, { indent: PAGE.content * 0.72, after: 6, tag: 'keepYears' }));
     // 機關全銜＋文別：20 點字置中
     out.push(P(t(org.fullName) + '　函', SIZE.title, { align: 'center', after: 6, tag: 'title' }));
     // 地址、聯絡方式：12 點字，從版面中線起
@@ -249,7 +253,7 @@ var GW = (function () {
     section('辦法', doc.measures, out);
     out.push(labeled('正本：', list(doc.mainCopies).join('、'), SIZE.info, { before: 14, tag: 'main' }));
     out.push(labeled('副本：', list(doc.ccCopies).join('、'), SIZE.info, { tag: 'cc' }));
-    out.push(P(t(org.signHan), SIZE.sign, { indent: half, before: 30, after: t(org.signHan) ? 0 : SIGN_BLANK, tag: 'sign sealAnchor' })); // 署名留空＝預留空白由首長親蓋簽字章
+    out.push(P(t(org.signHan), SIZE.sign, { indent: half, before: 30, after: t(org.signHan) ? 0 : SIGN_BLANK, reserve: Math.max(0, mmPt(sealBox(org).h - 10) - LINE[20]), tag: 'sign sealAnchor' })); // 署名留空＝預留空白由首長親蓋簽字章
     return out;
   }
 
@@ -257,14 +261,15 @@ var GW = (function () {
   function layoutLing(doc, org) {
     var out = [];
     // 檔號、保存年限：與函相同，首頁右上方 10 點字
-    out.push(P('檔　　號：' + t(doc.fileNo), SIZE.ref, { indent: PAGE.content * 0.62, tag: 'fileNo' }));
-    out.push(P('保存年限：' + t(doc.keepYears), SIZE.ref, { indent: PAGE.content * 0.62, after: 6, tag: 'keepYears' }));
+    out.push(P('檔　　號：' + t(doc.fileNo), SIZE.ref, { indent: PAGE.content * 0.72, tag: 'fileNo' }));
+    out.push(P('保存年限：' + t(doc.keepYears), SIZE.ref, { indent: PAGE.content * 0.72, after: 6, tag: 'keepYears' }));
     out.push(P(t(org.fullName) + '　令', SIZE.title, { align: 'center', after: 6, tag: 'title' }));
+    out.push(P('', SIZE.info, { lineHeight: 0, tag: 'sealAnchor' })); // 關防錨點：機關全銜正下方
     out.push(labeled('發文日期：', rocDate(doc.date), SIZE.info, { tag: 'date' }));
     out.push(labeled('發文字號：', t(doc.docNo), SIZE.info, { tag: 'docNo' }));
-    // 留白：7 公分扣掉標題、日期、字號三行（含段後距；檔號、保存年限在標題之上，不計入）
-    var used = LINE[20] + 6 + LINE[12] * 2;
-    out.push(P('', SIZE.info, { after: Math.max(24, 7 * CM - used - LINE[12]), tag: 'gap sealAnchor' }));
+    // 機關全銜至令文至少 7 公分，且要容得下關防（關防在發文日期、字號右方）
+    var needL = Math.max(7 * CM - LINE[20] - 6, mmPt(SEAL_TOP_GAP + sealBox(org).h + 4));
+    out.push(P('', SIZE.info, { lineHeight: 0, after: Math.max(12, needL - LINE[12] * 2), tag: 'gap' }));
     s(doc.body).split(/\r?\n/).forEach(function (line) {
       out.push(P(t(line), SIZE.main, { tag: 'body' }));
     });
@@ -275,14 +280,15 @@ var GW = (function () {
   /** 公告：主旨、依據、公告事項；印信蓋在發文資訊右方（留足印信高度再接主旨），文末署名 */
   function layoutGong(doc, org) {
     var out = [];
-    out.push(P('檔　　號：' + t(doc.fileNo), SIZE.ref, { indent: PAGE.content * 0.62, tag: 'fileNo' }));
-    out.push(P('保存年限：' + t(doc.keepYears), SIZE.ref, { indent: PAGE.content * 0.62, after: 6, tag: 'keepYears' }));
+    out.push(P('檔　　號：' + t(doc.fileNo), SIZE.ref, { indent: PAGE.content * 0.72, tag: 'fileNo' }));
+    out.push(P('保存年限：' + t(doc.keepYears), SIZE.ref, { indent: PAGE.content * 0.72, after: 6, tag: 'keepYears' }));
     out.push(P(t(org.fullName) + '　公告', SIZE.title, { align: 'center', after: 6, tag: 'title' }));
-    out.push(labeled('發文日期：', rocDate(doc.date), SIZE.info, { tag: 'date sealAnchor' }));
+    out.push(P('', SIZE.info, { lineHeight: 0, tag: 'sealAnchor' })); // 關防錨點：機關全銜正下方
+    out.push(labeled('發文日期：', rocDate(doc.date), SIZE.info, { tag: 'date' }));
     out.push(labeled('發文字號：', t(doc.docNo), SIZE.info, { tag: 'docNo' }));
     out.push(labeled('附件：', list(doc.attachments).join('、'), SIZE.info, { tag: 'attachments' }));
-    // 印信約 4 公分見方，蓋在上面三行的右方；三行不夠高就補空白，避免壓到主旨
-    out.push(P('', SIZE.info, { after: Math.max(10, 4.5 * CM - LINE[12] * 3 - LINE[12]), tag: 'gap' }));
+    // 關防蓋在發文日期、字號、附件右方；三行不夠高就補空白，避免壓到主旨
+    out.push(P('', SIZE.info, { lineHeight: 0, after: Math.max(10, mmPt(SEAL_TOP_GAP + sealBox(org).h + 4) - LINE[12] * 3), tag: 'gap' }));
     out.push(labeled('主旨：', t(doc.subject), SIZE.main, { tag: 'subject' }));
     if (t(doc.basis)) out.push(labeled('依據：', t(doc.basis), SIZE.main, { tag: 'basis' }));
     section('公告事項', doc.notices, out, 0);
@@ -298,7 +304,9 @@ var GW = (function () {
   /** 用印位置預設值（毫米，相對於錨點段落左上角；可在「公文機關設定」改） */
   function defaultSealPos(kind, wMm) {
     var contentMm = PAGE.content / CM * 10;
-    return kind === '令' || kind === '公告' ? { x: contentMm - wMm, y: 0 } : { x: contentMm - wMm, y: -10 };
+    // 比照實際公文：關防右緣約在紙張右邊界內 0.5 公分（伸入右側留白）
+    var x = contentMm + 20 - wMm;
+    return kind === '令' || kind === '公告' ? { x: x, y: SEAL_TOP_GAP } : { x: x, y: -10 };
   }
 
   return {
@@ -307,7 +315,7 @@ var GW = (function () {
     rocDate: rocDate, bareLawName: bareLawName, quoteLaw: quoteLaw, normArticles: normArticles,
     orderParts: orderParts, orderText: orderText, itemLabel: itemLabel, labelEm: labelEm, zhNum: zhNum,
     flatten: flatten, hasItems: hasItems, list: list, docTitle: docTitle, validate: validate,
-    layout: layout, defaultSealPos: defaultSealPos, PLACEHOLDER: PLACEHOLDER
+    layout: layout, defaultSealPos: defaultSealPos, SEAL_MM: SEAL_MM, PLACEHOLDER: PLACEHOLDER
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = GW;
