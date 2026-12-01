@@ -2783,7 +2783,7 @@ function gwStatus() {
     : '新的草稿・' + (GWS.dirty ? '<b style="color:var(--warn)">尚未儲存</b>' : '尚未儲存');
 }
 function gwBar() {
-  const canSeal = GWS.init && GWS.init.canSeal;
+  const canSeal = GWS.init && GWS.init.canSeal && gwC().kind !== '函'; // 函不用印
   $('gwBar').innerHTML = gwLocked()
     ? '<button type="button" class="primary" data-act="sealpdf">下載用印 PDF</button><button type="button" class="secbtn" data-act="copy">另存為新草稿</button>'
     : '<button type="button" class="primary" data-act="save">儲存草稿</button><button type="button" class="secbtn" data-act="preview">預覽</button>' +

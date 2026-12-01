@@ -253,7 +253,7 @@ var GW = (function () {
     section('辦法', doc.measures, out);
     out.push(labeled('正本：', list(doc.mainCopies).join('、'), SIZE.info, { before: 14, tag: 'main' }));
     out.push(labeled('副本：', list(doc.ccCopies).join('、'), SIZE.info, { tag: 'cc' }));
-    out.push(P(t(org.signHan), SIZE.sign, { indent: half, before: 30, after: t(org.signHan) ? 0 : SIGN_BLANK, reserve: Math.max(0, mmPt(sealBox(org).h - 10) - LINE[20]), tag: 'sign sealAnchor' })); // 署名留空＝預留空白由首長親蓋簽字章
+    out.push(P(t(org.signHan), SIZE.sign, { indent: half, before: 30, after: t(org.signHan) ? 0 : SIGN_BLANK, tag: 'sign' })); // 函不蓋印信 // 署名留空＝預留空白由首長親蓋簽字章
     return out;
   }
 
@@ -305,8 +305,7 @@ var GW = (function () {
   function defaultSealPos(kind, wMm) {
     var contentMm = PAGE.content / CM * 10;
     // 比照實際公文：關防右緣約在紙張右邊界內 0.5 公分（伸入右側留白）
-    var x = contentMm + 20 - wMm;
-    return kind === '令' || kind === '公告' ? { x: x, y: SEAL_TOP_GAP } : { x: x, y: -10 };
+    return { x: contentMm + 20 - wMm, y: SEAL_TOP_GAP }; // 只有令、公告用印；函不用印
   }
 
   return {
