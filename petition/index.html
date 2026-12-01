@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>學生議會請願系統｜國立臺北大學三峽校區學生議會</title>
 <meta name="description" content="國立臺北大學三峽校區學生議會請願與連署系統">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700;900&display=swap" rel="stylesheet">
@@ -561,6 +563,7 @@ function viewLanding() {
     '<button type="button" class="cta" data-act="openLogin" style="color:var(--cream);background:var(--ink)">' + enter + ARROW + '</button></div>' +
     '<footer style="margin-top:40px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;font-size:14px;line-height:1.7;color:var(--muted)"><span>國立臺北大學三峽校區學生議會</span><span>系統問題請洽學生議會秘書處：ntpuscs@gmail.com・<a href="privacy.html" style="color:inherit;font-weight:700">隱私權政策</a></span></footer></section></div>';
   if (pendingLogin) { pendingLogin = false; openLogin(); }
+  else prefetchList();
 }
 
 // =====================================================================
@@ -570,11 +573,27 @@ async function loadList(force) {
   // 換了帳號（或訪客 → 登入）時重新載入，才拿得到這個帳號的「已連署」紀錄
   const who = authed() ? auth.user.email : '';
   if (S.list && !force && S.listUser === who) return;
-  const d = await api(authed() ? 'list' : 'guestList');
-  S.listUser = who;
-  S.list = d.items;
-  S.signed = new Set(d.signed);
-  S.own = new Set(d.own || []);
+  // 同一個帳號已經在載入中（例如首頁先在背景預先載入），就等那一次的結果，不重複送出
+  if (!force && S.listP && S.listPWho === who) return S.listP;
+  S.listPWho = who;
+  const run = (async () => {
+    try {
+      const d = await api(authed() ? 'list' : 'guestList');
+      if ((authed() ? auth.user.email : '') !== who) return;
+      S.listUser = who;
+      S.list = d.items;
+      S.signed = new Set(d.signed);
+      S.own = new Set(d.own || []);
+    } finally {
+      if (S.listP === run) S.listP = null;
+    }
+  })();
+  S.listP = run;
+  return run;
+}
+// 在首頁時先在背景載入連署區，按下「進入」時資料多半已經準備好
+function prefetchList() {
+  if (authed() ? auth.user.consented : CONFIG.GUEST) loadList().catch(() => {});
 }
 // 請願人選「不請求」公投審查時，這件請願沒有 400 人門檻
 const noVote = (p) => p.vote === false || p.vote === '不請求';
@@ -651,6 +670,9 @@ function cardHtml(p) {
 
 async function viewDetail(pid) {
   app.innerHTML = shell(loadingHtml(), { title: '請願內容' });
+  // 留言和請願內容同時讀取，不用等前一個回來
+  const cmReq = api(authed() ? 'comments' : 'guestComments', { pid: pid });
+  cmReq.catch(() => {});
   await loadList();
   let p = S.list.find((x) => x.pid === pid);
   if (!p) { await loadList(true); p = S.list.find((x) => x.pid === pid); }
@@ -706,7 +728,7 @@ async function viewDetail(pid) {
     '<section class="stack" style="gap:8px"><h3 class="h4">理由</h3><div class="pre" style="font-size:17px;line-height:1.8;color:var(--body)">' + esc(p.reason) + '</div></section>' +
     '</div>' + aside + '</article>' +
     '<section id="cm" class="stack" style="gap:16px;margin-top:56px;padding-top:32px;border-top:3px double var(--ink)" aria-labelledby="cmT"><h2 id="cmT" class="h2">正反方意見</h2><div id="cm-body">' + loadingHtml('留言載入中…') + '</div></section>', { title: '請願內容' });
-  loadComments(p);
+  loadComments(p, cmReq);
 }
 
 // =====================================================================
@@ -714,9 +736,9 @@ async function viewDetail(pid) {
 // =====================================================================
 const SIDE = { '正方': { d: '支持這件請願', color: '#0F6B5C' }, '反方': { d: '反對這件請願', color: '#B42318' } };
 const CM_MAX = 1000, CM_PER = 5;
-async function loadComments(p) {
+async function loadComments(p, req) {
   try {
-    const d = await api(authed() ? 'comments' : 'guestComments', { pid: p.pid });
+    const d = await (req || api(authed() ? 'comments' : 'guestComments', { pid: p.pid }));
     S.cm = Object.assign({ pid: p.pid, side: (S.cm && S.cm.pid === p.pid && S.cm.side) || '' }, d);
     drawComments(p);
   } catch (e) {
