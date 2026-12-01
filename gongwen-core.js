@@ -161,7 +161,6 @@ var GW = (function () {
       need(t(doc.subject), 'subject', '請填寫主旨');
       need(list(doc.mainCopies).length > 0, 'mainCopies', '請至少填寫一個正本單位');
       if (doc.secret && doc.secret !== '普通') need(t(doc.secretCond), 'secretCond', '密件請填寫解密條件或保密期限');
-      if (forSeal) need(t(org.signHan), 'org', '函的署名尚未設定（「公文機關設定」的「函署名」）');
       var all = [doc.receiver, doc.subject, doc.fileNo, doc.keepYears, doc.docNo, doc.secretCond]
         .concat(list(doc.attachments), list(doc.mainCopies), list(doc.ccCopies), flatten(doc.explain).map(function (x) { return x.text; }), flatten(doc.measures).map(function (x) { return x.text; }));
       need(!all.some(function (x) { return PLACEHOLDER.test(s(x)); }), 'body', '內容仍有〔　〕占位文字，請補填');
@@ -178,7 +177,6 @@ var GW = (function () {
       }
       need(t(doc.body), 'body', '令文是空白的');
       need(!PLACEHOLDER.test(s(doc.body)), 'body', '令文仍有〔　〕占位文字，請補填欄位或直接修改令文');
-      if (forSeal) need(t(org.signLing), 'org', '令的署名尚未設定（「公文機關設定」的「令署名」）');
     } else {
       e.push({ field: 'kind', msg: '請選擇文別' });
     }
@@ -192,6 +190,7 @@ var GW = (function () {
   PAGE.content = PAGE.width - 2 * PAGE.margin;
   var SIZE = { title: 20, main: 16, info: 12, ref: 10, sign: 20 };
   var LINE = { 20: 36, 16: 28, 12: 18, 10: 12 }; // 行距（點）：20 點字 36、16 點字 28（規範）；12 點字 18 為本系統設定
+  var SIGN_BLANK = 60; // 署名留空時，預留給首長親蓋簽字章的空白（點，約 2 公分）
   var ITEM_FIRST_INDENT = 2; // 說明、辦法「另列縮格」：第一層標號從第 2 字起（以 16 點字為單位）
 
   function P(text, size, opt) {
@@ -246,7 +245,7 @@ var GW = (function () {
     section('辦法', doc.measures, out);
     out.push(labeled('正本：', list(doc.mainCopies).join('、'), SIZE.info, { before: 14, tag: 'main' }));
     out.push(labeled('副本：', list(doc.ccCopies).join('、'), SIZE.info, { tag: 'cc' }));
-    out.push(P(t(org.signHan), SIZE.sign, { indent: half, before: 30, tag: 'sign sealAnchor' }));
+    out.push(P(t(org.signHan), SIZE.sign, { indent: half, before: 30, after: t(org.signHan) ? 0 : SIGN_BLANK, tag: 'sign sealAnchor' })); // 署名留空＝預留空白由首長親蓋簽字章
     return out;
   }
 
@@ -262,7 +261,7 @@ var GW = (function () {
     s(doc.body).split(/\r?\n/).forEach(function (line) {
       out.push(P(t(line), SIZE.main, { tag: 'body' }));
     });
-    out.push(P(t(org.signLing), SIZE.sign, { indent: PAGE.content * 0.4, before: 40, tag: 'sign' }));
+    out.push(P(t(org.signLing), SIZE.sign, { indent: PAGE.content * 0.4, before: 40, after: t(org.signLing) ? 0 : SIGN_BLANK, tag: 'sign' }));
     return out;
   }
 
