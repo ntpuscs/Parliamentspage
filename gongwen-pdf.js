@@ -179,10 +179,25 @@ var GWPDF = (function () {
               x += ascii ? tnr.widthOfTextAtSize(r, size) : measure(r, size);
             });
           }
+          // 裝訂線：每頁左側留白，灰色虛線，中段直排「裝　訂　線」（10 點字）
+          function gutter(page) {
+            var gx = P.margin * 0.45, gray = L.rgb(0.45, 0.45, 0.45), s = 10, step = s * 4, pad = s * 0.6;
+            var base = [P.height / 2 + step, P.height / 2, P.height / 2 - step];   // 三個字的基線
+            var cuts = [P.height - P.margin];                                     // 由上往下的虛線端點
+            ['裝', '訂', '線'].forEach(function (w, i) {
+              page.drawText(w, { x: gx - cw(w, s) / 2, y: base[i], size: s, font: kaiF, color: gray });
+              cuts.push(base[i] + s * 0.86 + pad, base[i] - s * 0.14 - pad);
+            });
+            cuts.push(P.margin);
+            for (var k = 0; k < cuts.length; k += 2) {
+              page.drawLine({ start: { x: gx, y: cuts[k] }, end: { x: gx, y: cuts[k + 1] }, thickness: 0.5, color: gray, dashArray: [3, 3] });
+            }
+          }
           var lay = paginate(GW.layout(doc, org), measure), n = lay.pages.length;
           var pages = lay.pages.map(function (lines, pi) {
             var page = pdf.addPage([P.width, P.height]);
             lines.forEach(function (ln) { draw(page, ln.text, ln.x, ln.top + (ln.lh - ln.size) / 2 + ln.size * 0.86, ln.size); });
+            gutter(page);
             var foot = '第 ' + (pi + 1) + ' 頁，共 ' + n + ' 頁';
             draw(page, foot, (P.width - measure(foot, 10)) / 2, P.height - P.margin / 2, 10);
             return page;

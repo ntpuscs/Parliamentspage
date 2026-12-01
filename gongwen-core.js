@@ -252,10 +252,13 @@ var GW = (function () {
   /** 令：機關全銜至令文之間保留約 7 公分，印信蓋在發文字號與令文之間的右方 */
   function layoutLing(doc, org) {
     var out = [];
+    // 檔號、保存年限：與函相同，首頁右上方 10 點字
+    out.push(P('檔　　號：' + t(doc.fileNo), SIZE.ref, { indent: PAGE.content * 0.62, tag: 'fileNo' }));
+    out.push(P('保存年限：' + t(doc.keepYears), SIZE.ref, { indent: PAGE.content * 0.62, after: 6, tag: 'keepYears' }));
     out.push(P(t(org.fullName) + '　令', SIZE.title, { align: 'center', after: 6, tag: 'title' }));
     out.push(labeled('發文日期：', rocDate(doc.date), SIZE.info, { tag: 'date' }));
     out.push(labeled('發文字號：', t(doc.docNo), SIZE.info, { tag: 'docNo' }));
-    // 留白：7 公分扣掉標題、日期、字號三行（含段後距）
+    // 留白：7 公分扣掉標題、日期、字號三行（含段後距；檔號、保存年限在標題之上，不計入）
     var used = LINE[20] + 6 + LINE[12] * 2;
     out.push(P('', SIZE.info, { after: Math.max(24, 7 * CM - used - LINE[12]), tag: 'gap sealAnchor' }));
     s(doc.body).split(/\r?\n/).forEach(function (line) {
