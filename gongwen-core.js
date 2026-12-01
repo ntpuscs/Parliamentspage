@@ -1,0 +1,286 @@
+/**
+ * 公文生成：前後端共用核心（純函式，不碰試算表、雲端硬碟或網頁）
+ *
+ * 同一份程式放在兩個地方，內容必須一致：
+ *   1. GitHub 網站：gongwen-core.js（index.html 以 <script src> 載入）
+ *   2. Apps Script：新增檔案「公文核心.gs」，整份貼上
+ * 修改其中一份時，請把另一份也換成相同內容。
+ *
+ * 內容：民國日期、法規名稱引號、令文句型、說明／辦法項次、清單標題、必填檢查、版面模型（函、令）。
+ * 版面模型以「點（pt）」為單位，由後端轉成 Google 文件後匯出 PDF；預覽與下載使用同一份 PDF。
+ */
+var GW = (function () {
+  'use strict';
+
+  // ===== 句型預設值（實際以試算表「令文句型」工作表為準；工作表空白時才用這裡） =====
+  // 可用的代入欄位：{姓名} {職務} {生效日期} {法規} {條次}
+  var DEFAULT_TEMPLATES = {
+    '人事任命|無生效日期': '茲任命{姓名}為{職務}。',
+    '人事任命|有生效日期': '茲任命{姓名}為{職務}，自{生效日期}生效。',
+    '法規制定|預設': '茲制定{法規}，公布之。',
+    '法規修正|部分條文（列舉條次）': '茲修正{法規}{條次}條文，公布之。',
+    '法規修正|部分條文（未列舉條次）': '茲修正{法規}部分條文，公布之。',
+    '法規修正|全文': '茲修正{法規}全文，公布之。',
+    '法規廢止|預設': '茲廢止{法規}，公布之。'
+  };
+  var ORDER_TYPES = ['人事任命', '法規制定', '法規修正', '法規廢止'];
+  var SPEEDS = ['普通件', '速件', '最速件'];
+  var SECRETS = ['普通', '密', '機密', '極機密', '絕對機密'];
+  var MAX_DEPTH = 4; // 一、 → (一) → １、 → (１)
+
+  // ===== 小工具 =====
+  function s(v) { return v == null ? '' : String(v); }
+  function t(v) { return s(v).replace(/\s+$/, '').replace(/^\s+/, ''); }
+  function fill(tpl, map) {
+    return s(tpl).replace(/\{([^{}]+)\}/g, function (m, k) { return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : m; });
+  }
+
+  /** 2026-12-01 → 中華民國115年12月1日；格式不對回傳空字串 */
+  function rocDate(ymd) {
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t(ymd));
+    if (!m) return '';
+    var y = +m[1] - 1911, mo = +m[2], d = +m[3];
+    if (y < 1 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+    return '中華民國' + y + '年' + mo + '月' + d + '日';
+  }
+
+  /** 去掉使用者貼上的外層引號（「」『』“”"''），輸出時只保留一組「」 */
+  function bareLawName(name) {
+    var v = t(name), pairs = [['「', '」'], ['『', '』'], ['“', '”'], ['"', '"'], ['\'', '\''], ['《', '》'], ['〈', '〉']];
+    for (var guard = 0; guard < 5; guard++) {
+      var hit = false;
+      for (var i = 0; i < pairs.length; i++) {
+        var a = pairs[i][0], b = pairs[i][1];
+        if (v.length >= 2 && v.charAt(0) === a && v.charAt(v.length - 1) === b) { v = t(v.slice(1, -1)); hit = true; }
+      }
+      if (!hit) break;
+    }
+    return v;
+  }
+  function quoteLaw(name) { var v = bareLawName(name); return v ? '「' + v + '」' : ''; }
+
+  /** 條次保留原貌（第二十條之一），只去掉結尾多餘的「條文」，避免輸出「條文條文」 */
+  function normArticles(a) { return t(a).replace(/\s*條文\s*$/, ''); }
+
+  /** 令的欄位 → 句型代號與代入值；缺的欄位用〔〕占位 */
+  function orderParts(f) {
+    f = f || {};
+    var type = f.orderType;
+    var map = {
+      '姓名': t(f.name) || '〔姓名〕',
+      '職務': t(f.post) || '〔職務全銜〕',
+      '生效日期': rocDate(f.effDate) || '〔生效日期〕',
+      '法規': quoteLaw(f.law) || '〔法規名稱〕',
+      '條次': normArticles(f.articles) || '〔條次〕'
+    };
+    var key = '';
+    if (type === '人事任命') key = t(f.effDate) ? '人事任命|有生效日期' : '人事任命|無生效日期';
+    else if (type === '法規制定') key = '法規制定|預設';
+    else if (type === '法規廢止') key = '法規廢止|預設';
+    else if (type === '法規修正') {
+      if (f.amendMode === '全文') key = '法規修正|全文';
+      else if (f.amendMode === '部分') key = normArticles(f.articles) ? '法規修正|部分條文（列舉條次）' : '法規修正|部分條文（未列舉條次）';
+      else key = '法規修正|部分條文（未列舉條次）';
+    }
+    return { key: key, map: map };
+  }
+
+  /** 依目前欄位產生令文。templates：{ '類別|情形': 句型 }（可只給部分，其餘用預設） */
+  function orderText(f, templates) {
+    var p = orderParts(f);
+    if (!p.key) return '';
+    var tpl = (templates && templates[p.key]) || DEFAULT_TEMPLATES[p.key];
+    return fill(tpl, p.map);
+  }
+
+  // ===== 項次 =====
+  var ZH = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  function zhNum(n) {
+    if (n < 10) return ZH[n];
+    if (n < 20) return '十' + ZH[n - 10];
+    if (n < 100) return ZH[Math.floor(n / 10)] + '十' + ZH[n % 10];
+    return String(n);
+  }
+  function fwNum(n) { return String(n).replace(/[0-9]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) + 0xFEE0); }); }
+  /** level 0：一、　1：(一)　2：１、　3：(１)（文書處理手冊：標號全形，括號半形） */
+  function itemLabel(level, n) {
+    if (level === 0) return zhNum(n) + '、';
+    if (level === 1) return '(' + zhNum(n) + ')';
+    if (level === 2) return fwNum(n) + '、';
+    return '(' + fwNum(n) + ')';
+  }
+  /** 標號寬度（以字級的倍數計）：全形字＝1；半形括號用 Times New Roman 量測＝0.333 */
+  function labelEm(label) {
+    var w = 0;
+    for (var i = 0; i < label.length; i++) w += label.charCodeAt(i) < 0x7F ? 0.333 : 1;
+    return w;
+  }
+
+  /** 巢狀分項 → 平面清單（自動編號；空白項目略過，不留空號） */
+  function flatten(items, level, out) {
+    out = out || []; level = level || 0;
+    var n = 0;
+    (items || []).forEach(function (it) {
+      var text = t(it && it.text), kids = (it && it.children) || [];
+      var hasKids = kids.some(function hasText(k) { return t(k && k.text) || (k && k.children || []).some(hasText); });
+      if (!text && !hasKids) return;
+      n++;
+      out.push({ level: level, label: itemLabel(level, n), text: text });
+      if (level + 1 < MAX_DEPTH) flatten(kids, level + 1, out);
+    });
+    return out;
+  }
+  function hasItems(items) { return flatten(items).length > 0; }
+
+  function list(a) { return (a || []).map(t).filter(Boolean); }
+
+  // ===== 清單標題（只用在草稿清單，不印在公文上） =====
+  function docTitle(doc) {
+    doc = doc || {};
+    if (doc.kind === '令') {
+      var f = doc.order || {};
+      var who = f.orderType === '人事任命' ? t(f.name) : bareLawName(f.law);
+      return (f.orderType || '令') + '｜' + (who || '（未填）');
+    }
+    var subj = t(doc.subject).replace(/\s+/g, ' ');
+    return subj ? (subj.length > 40 ? subj.slice(0, 40) + '…' : subj) : '（未填主旨）';
+  }
+
+  // ===== 必填檢查（匯出、用印時） =====
+  var PLACEHOLDER = /〔[^〔〕]*〕/;
+  /** 回傳問題清單 [{ field, msg }]；空陣列代表可以匯出。forSeal＝用印前的較嚴格檢查 */
+  function validate(doc, org, forSeal) {
+    var e = [];
+    function need(ok, field, msg) { if (!ok) e.push({ field: field, msg: msg }); }
+    doc = doc || {}; org = org || {};
+    need(t(org.fullName), 'org', '發文機關全銜尚未設定（請議會秘書處於試算表「公文機關設定」填寫）');
+    if (t(doc.date)) need(!!rocDate(doc.date), 'date', '發文日期格式不正確');
+    if (forSeal) need(!!rocDate(doc.date), 'date', '用印前請填寫發文日期');
+    if (doc.kind === '函') {
+      need(t(doc.receiver), 'receiver', '請填寫受文者');
+      need(t(doc.subject), 'subject', '請填寫主旨');
+      need(list(doc.mainCopies).length > 0, 'mainCopies', '請至少填寫一個正本單位');
+      if (doc.secret && doc.secret !== '普通') need(t(doc.secretCond), 'secretCond', '密件請填寫解密條件或保密期限');
+      if (forSeal) need(t(org.signHan), 'org', '函的署名尚未設定（「公文機關設定」的「函署名」）');
+      var all = [doc.receiver, doc.subject, doc.fileNo, doc.keepYears, doc.docNo, doc.secretCond]
+        .concat(list(doc.attachments), list(doc.mainCopies), list(doc.ccCopies), flatten(doc.explain).map(function (x) { return x.text; }), flatten(doc.measures).map(function (x) { return x.text; }));
+      need(!all.some(function (x) { return PLACEHOLDER.test(s(x)); }), 'body', '內容仍有〔　〕占位文字，請補填');
+    } else if (doc.kind === '令') {
+      var f = doc.order || {};
+      need(ORDER_TYPES.indexOf(f.orderType) !== -1, 'orderType', '請選擇令的類別');
+      if (f.orderType === '人事任命') {
+        need(t(f.name), 'name', '請填寫受任人姓名');
+        need(t(f.post), 'post', '請填寫職務全銜');
+        if (t(f.effDate)) need(!!rocDate(f.effDate), 'effDate', '生效日期格式不正確');
+      } else if (f.orderType) {
+        need(bareLawName(f.law), 'law', '請填寫法規全名');
+        if (f.orderType === '法規修正') need(f.amendMode === '部分' || f.amendMode === '全文', 'amendMode', '請選擇部分條文修正或全文修正');
+      }
+      need(t(doc.body), 'body', '令文是空白的');
+      need(!PLACEHOLDER.test(s(doc.body)), 'body', '令文仍有〔　〕占位文字，請補填欄位或直接修改令文');
+      if (forSeal) need(t(org.signLing), 'org', '令的署名尚未設定（「公文機關設定」的「令署名」）');
+    } else {
+      e.push({ field: 'kind', msg: '請選擇文別' });
+    }
+    return e;
+  }
+
+  // ===== 版面模型 =====
+  // A4 直式；邊界 2.5 公分（政府文書格式參考規範）。數值集中在這裡，要微調版面改這裡即可。
+  var CM = 72 / 2.54;
+  var PAGE = { width: 595.28, height: 841.89, margin: 2.5 * CM };
+  PAGE.content = PAGE.width - 2 * PAGE.margin;
+  var SIZE = { title: 20, main: 16, info: 12, ref: 10, sign: 20 };
+  var LINE = { 20: 36, 16: 28, 12: 18, 10: 12 }; // 行距（點）：20 點字 36、16 點字 28（規範）；12 點字 18 為本系統設定
+  var ITEM_FIRST_INDENT = 2; // 說明、辦法「另列縮格」：第一層標號從第 2 字起（以 16 點字為單位）
+
+  function P(text, size, opt) {
+    opt = opt || {};
+    return { text: s(text), size: size, align: opt.align || 'left', indent: opt.indent || 0, first: opt.first != null ? opt.first : (opt.indent || 0),
+      before: opt.before || 0, after: opt.after || 0, lineHeight: opt.lineHeight || LINE[size] || size * 1.5, keepNext: !!opt.keepNext, tag: opt.tag || '' };
+  }
+  /** 「標題：內容」：續行與內容起點對齊（主旨、受文者、正本等） */
+  function labeled(label, text, size, opt) {
+    opt = opt || {};
+    var base = opt.indent || 0;
+    return P(label + text, size, { indent: base + labelEm(label) * size, first: base, before: opt.before, after: opt.after, tag: opt.tag, keepNext: opt.keepNext });
+  }
+  /** 說明／辦法段落：只有一項且沒有子項時，文字緊接段名；否則另列縮格 */
+  function section(name, items, out) {
+    var flat = flatten(items), size = SIZE.main;
+    if (!flat.length) return;
+    if (flat.length === 1) { out.push(labeled(name + '：', flat[0].text, size, { tag: 'section' })); return; }
+    out.push(P(name + '：', size, { keepNext: true, tag: 'section' }));
+    var starts = [ITEM_FIRST_INDENT * size];
+    flat.forEach(function (it) {
+      var start = starts[it.level];
+      if (start == null) start = starts[starts.length - 1];
+      var textStart = start + labelEm(it.label) * size;
+      starts[it.level + 1] = textStart; // 下一層標號對齊本層正文
+      starts.length = it.level + 2;
+      out.push(P(it.label + it.text, size, { first: start, indent: textStart, tag: 'item' }));
+    });
+  }
+
+  /** 函（信封不開窗紙本函）。org：機關設定 */
+  function layoutHan(doc, org) {
+    var out = [], half = PAGE.content * 0.5;
+    // 檔號、保存年限：首頁右上方，10 點字
+    out.push(P('檔　　號：' + t(doc.fileNo), SIZE.ref, { indent: PAGE.content * 0.62, tag: 'fileNo' }));
+    out.push(P('保存年限：' + t(doc.keepYears), SIZE.ref, { indent: PAGE.content * 0.62, after: 6, tag: 'keepYears' }));
+    // 機關全銜＋文別：20 點字置中
+    out.push(P(t(org.fullName) + '　函', SIZE.title, { align: 'center', after: 6, tag: 'title' }));
+    // 地址、聯絡方式：12 點字，從版面中線起
+    [['地址：', org.address], ['承辦人：', org.contact], ['電話：', org.phone], ['傳真：', org.fax], ['電子信箱：', org.email]].forEach(function (r) {
+      if (t(r[1])) out.push(labeled(r[0], t(r[1]), SIZE.info, { indent: half, tag: 'contact' }));
+    });
+    out.push(labeled('受文者：', t(doc.receiver), SIZE.main, { before: 12, after: 4, tag: 'receiver' }));
+    out.push(labeled('發文日期：', rocDate(doc.date), SIZE.info, { tag: 'date' }));
+    out.push(labeled('發文字號：', t(doc.docNo), SIZE.info, { tag: 'docNo' }));
+    out.push(labeled('速別：', t(doc.speed) || '普通件', SIZE.info, { tag: 'speed' }));
+    var sec = t(doc.secret) || '普通';
+    out.push(labeled('密等及解密條件或保密期限：', sec === '普通' ? '' : sec + (t(doc.secretCond) ? '（' + t(doc.secretCond) + '）' : ''), SIZE.info, { tag: 'secret' }));
+    out.push(labeled('附件：', list(doc.attachments).join('、'), SIZE.info, { after: 10, tag: 'attachments' }));
+    out.push(labeled('主旨：', t(doc.subject), SIZE.main, { tag: 'subject' }));
+    section('說明', doc.explain, out);
+    section('辦法', doc.measures, out);
+    out.push(labeled('正本：', list(doc.mainCopies).join('、'), SIZE.info, { before: 14, tag: 'main' }));
+    out.push(labeled('副本：', list(doc.ccCopies).join('、'), SIZE.info, { tag: 'cc' }));
+    out.push(P(t(org.signHan), SIZE.sign, { indent: half, before: 30, tag: 'sign sealAnchor' }));
+    return out;
+  }
+
+  /** 令：機關全銜至令文之間保留約 7 公分，印信蓋在發文字號與令文之間的右方 */
+  function layoutLing(doc, org) {
+    var out = [];
+    out.push(P(t(org.fullName) + '　令', SIZE.title, { align: 'center', after: 6, tag: 'title' }));
+    out.push(labeled('發文日期：', rocDate(doc.date), SIZE.info, { tag: 'date' }));
+    out.push(labeled('發文字號：', t(doc.docNo), SIZE.info, { tag: 'docNo' }));
+    // 留白：7 公分扣掉標題、日期、字號三行（含段後距）
+    var used = LINE[20] + 6 + LINE[12] * 2;
+    out.push(P('', SIZE.info, { after: Math.max(24, 7 * CM - used - LINE[12]), tag: 'gap sealAnchor' }));
+    s(doc.body).split(/\r?\n/).forEach(function (line) {
+      out.push(P(t(line), SIZE.main, { tag: 'body' }));
+    });
+    out.push(P(t(org.signLing), SIZE.sign, { indent: PAGE.content * 0.4, before: 40, tag: 'sign' }));
+    return out;
+  }
+
+  function layout(doc, org) { return doc && doc.kind === '令' ? layoutLing(doc, org || {}) : layoutHan(doc || {}, org || {}); }
+
+  /** 用印位置預設值（毫米，相對於錨點段落左上角；可在「公文機關設定」改） */
+  function defaultSealPos(kind, wMm) {
+    var contentMm = PAGE.content / CM * 10;
+    return kind === '令' ? { x: contentMm - wMm, y: 0 } : { x: contentMm - wMm, y: -10 };
+  }
+
+  return {
+    DEFAULT_TEMPLATES: DEFAULT_TEMPLATES, ORDER_TYPES: ORDER_TYPES, SPEEDS: SPEEDS, SECRETS: SECRETS, MAX_DEPTH: MAX_DEPTH,
+    PAGE: PAGE, SIZE: SIZE, CM: CM,
+    rocDate: rocDate, bareLawName: bareLawName, quoteLaw: quoteLaw, normArticles: normArticles,
+    orderParts: orderParts, orderText: orderText, itemLabel: itemLabel, labelEm: labelEm, zhNum: zhNum,
+    flatten: flatten, hasItems: hasItems, list: list, docTitle: docTitle, validate: validate,
+    layout: layout, defaultSealPos: defaultSealPos, PLACEHOLDER: PLACEHOLDER
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = GW;
