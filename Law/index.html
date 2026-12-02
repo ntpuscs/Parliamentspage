@@ -481,6 +481,48 @@ del{text-decoration:line-through;text-decoration-color:var(--red);background:var
   .ch-head{border:0;padding:12pt 0 4pt}
   a{color:#000;text-decoration:none}
 }
+/* ====== 手機版：最新異動可左右滑、條文頁底部工具列 ====== */
+.mbar{display:none}
+@media (max-width:640px){
+  .hero + .sec .cards,.sec .cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin-right:-16px;padding-right:16px}
+  .sec .cards::-webkit-scrollbar{display:none}
+  .sec .cards .card{flex:0 0 72%;scroll-snap-align:start}
+  .sec:has(> .cards){padding-bottom:36px}
+  .fold-2 .fold-t{font-size:22px}
+  .fold-sum{padding:14px 0;gap:10px}
+  .fold-ic{width:36px;height:36px}
+  body:has(.mbar){padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+  .mbar{display:grid}
+  body:has(.mbar) .toast,body:has(.mbar) .totop{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  .mbar{position:fixed;left:0;right:0;bottom:0;z-index:40;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));background:var(--paper);background:color-mix(in srgb,var(--paper) 92%,transparent);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);border-top:1px solid var(--stone)}
+  .mbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:50px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:11px;font-weight:500;cursor:pointer}
+  .mbar button:active{color:var(--red)}
+}
+/* ====== 2026/12 改版：頁首固定在上方（毛玻璃）、首頁分類改為收納式 ====== */
+.site-header{position:sticky;top:0;z-index:30;background:var(--paper);background:color-mix(in srgb,var(--paper) 88%,transparent);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px)}
+@media (max-width:720px){.site-header{position:static}}
+@media (min-width:721px){.kids,.ch-head,.art{scroll-margin-top:96px}.ix-side,.ixd-side{top:92px}.ixd-side{max-height:calc(100vh - 108px)}}
+.fold{border-top:2px solid var(--ink)}
+.fold-3{border-top:1px solid var(--stone)}
+.sec-head + .muted + .fold-3,.sec-head + .fold-3{margin-top:12px}
+.fold-sum{display:flex;align-items:center;gap:12px 16px;padding:18px 0;min-height:44px;list-style:none;cursor:pointer}
+.fold-sum::-webkit-details-marker{display:none}
+.fold-sum:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.fold-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.fold-2 .fold-t{font-family:var(--serif);font-weight:900;font-size:26px;letter-spacing:.04em}
+.fold-3 .fold-t{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;font-size:16px;font-weight:700;letter-spacing:.08em;color:var(--paper);background:var(--ink);border-radius:4px}
+.fold-3 .fold-t.pending{background:transparent;color:var(--ink);border:1.5px dashed var(--muted)}
+.fold-d{font-size:15px;color:var(--muted)}
+.fold-tags{display:flex;flex-wrap:wrap;gap:6px}
+.fold-tags span{font-size:13px;color:var(--ink2);background:var(--tint);border-radius:3px;padding:2px 10px}
+.fold[open] .fold-tags{display:none}
+.fold-n{flex:0 0 auto;font-size:14px;color:var(--muted);white-space:nowrap}
+.fold-ic{flex:0 0 auto;width:40px;height:40px;border:1px solid var(--stone);border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;transition:transform .2s}
+.fold-ic::before{content:'';width:9px;height:9px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:translateY(-2px) rotate(45deg)}
+.fold[open] > .fold-sum .fold-ic{transform:rotate(180deg)}
+.fold-sum:hover .fold-ic{border-color:var(--ink)}
+.fold-body{padding-bottom:28px}
+@media (prefers-reduced-motion:reduce){.fold-ic{transition:none}}
 </style>
 </head>
 <body>
@@ -828,6 +870,14 @@ function searchForm(q, extraClass) {
 }
 
 /* ---------- 首頁 ---------- */
+// 收納式分類的開合狀態：同一個分頁內記住（切換夜間模式、回到首頁時不會全部重設）
+const FOLD_KEY = 'lawFold';
+const foldState = () => { try { return JSON.parse(sessionStorage.getItem(FOLD_KEY) || '{}'); } catch (e) { return {}; } };
+document.addEventListener('toggle', (e) => {
+  const d = e.target;
+  if (!d.matches || !d.matches('details.fold[data-fold]')) return;
+  if (!/scope=(common|sanxia)/.test(location.hash)) { const st = foldState(); st[d.dataset.fold] = d.open; try { sessionStorage.setItem(FOLD_KEY, JSON.stringify(st)); } catch (er) {} }
+}, true);
 function renderHome(params) {
   const scope = ['all', 'common', 'sanxia'].indexOf(params.get('scope')) >= 0 ? params.get('scope') : 'all';
   const laws = state.data.laws.filter((l) => !isRepealed(l));
@@ -855,14 +905,18 @@ function renderHome(params) {
   const pending = laws.filter((l) => scopeOf(l) === 'pending');
   const sanxiaCount = union.length + council.length + pending.length;
 
-  const secCommon = `<section class="sec wrap" id="common" aria-labelledby="h-common">
-    <div class="sec-head"><h2 id="h-common">${REGION_COMMON}</h2><span class="muted" style="font-size:14px">共 ${common.length} 部</span></div>
-    <p class="muted" style="margin:0 0 8px;font-size:15px">適用於各校區的共通法規。</p>${list(common, 'common')}</section>`;
-  const grp = (title, arr, cls) => `<div class="group-head"><h3 class="${cls || ''}">${title}</h3><span class="muted" style="font-size:14px">${arr.length} 部</span></div>${list(arr)}`;
+  // 收納式分類：點標題展開／收起；收起時顯示各位階部數。只選單一範圍時一律展開
+  const folds = foldState();
+  const isOpen = (k, def) => scope !== 'all' || (k in folds ? folds[k] : def);
+  const tierTags = (arr) => LEVELS.concat(['']).map((lv) => { const n = arr.filter((l) => (levelOf(l) || '') === lv).length; return n ? `<span>${lv || '位階未設定'} ${n} 部</span>` : ''; }).join('');
+  const fold = (key, level, title, arr, desc, region, def, cls) => `<details class="fold fold-${level}" data-fold="${key}"${isOpen(key, def) ? ' open' : ''}>
+    <summary class="fold-sum"><span class="fold-main"><span class="fold-t ${cls || ''}" role="heading" aria-level="${level}">${title}</span>${desc ? `<span class="fold-d">${desc}</span>` : ''}<span class="fold-tags">${tierTags(arr)}</span></span><span class="fold-n">${level === 2 ? '共 ' : ''}${arr.length} 部</span><span class="fold-ic" aria-hidden="true"></span></summary>
+    <div class="fold-body">${list(arr, region)}</div></details>`;
+  const secCommon = `<section class="sec wrap" id="common">${fold('common', 2, REGION_COMMON, common, '適用於各校區的共通法規。', 'common', true)}</section>`;
   const secSanxia = `<section class="sec wrap" id="sanxia" aria-labelledby="h-sanxia">
     <div class="sec-head"><h2 id="h-sanxia">${REGION_SANXIA}</h2><span class="muted" style="font-size:14px">共 ${sanxiaCount} 部</span></div>
     <p class="muted" style="margin:0;font-size:15px">僅適用於三峽校區的法規，依主管機關分為學生會與學生議會。</p>
-    ${grp('學生會主管', union)}${grp('學生議會主管', council)}${pending.length ? grp('主管機關待確認', pending, 'pending') : ''}</section>`;
+    ${fold('union', 3, '學生會主管', union, '', '', false)}${fold('council', 3, '學生議會主管', council, '', '', false)}${pending.length ? fold('pending', 3, '主管機關待確認', pending, '', '', false, 'pending') : ''}</section>`;
 
   const latestSec = latest.length ? `<section class="sec wrap" aria-labelledby="h-latest">
     <div class="sec-head"><h2 id="h-latest">最新異動</h2><a href="#/latest" style="font-size:15px;padding:10px 0">查看全部異動</a></div>
@@ -1167,6 +1221,7 @@ function renderDetail(id, artKey, params) {
         </section>` : ''; })()}
       </div>
     </div>
+    ${ver ? '' : `<nav class="mbar" aria-label="法規工具列">${toc ? `<button type="button" data-act="m-toc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg>目錄</button>` : ''}${parsed.articles.length ? `<button type="button" data-act="m-find"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>跳到條號</button>` : ''}<button type="button" data-act="print"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>下載 PDF</button><button type="button" data-act="m-share"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>分享</button></nav>`}
   </div>`);
 }
 function afterDetail(id, artKey) {
@@ -2224,6 +2279,9 @@ async function onClick(e) {
   if (!t) return;
   const act = t.dataset.act;
   const { parts } = parseHash();
+  if (act === 'm-toc') { const d = document.querySelector('.tocd'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } return; }
+  if (act === 'm-find') { const i = document.getElementById('iq'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } return; }
+  if (act === 'm-share') { const url = lawUrl(parts[1]); if (navigator.share) { try { await navigator.share({ title: document.title, url }); } catch (er) {} } else { const ok = await copyText(url); toast(ok ? '已複製法規連結' : '複製失敗，請手動複製網址'); } return; }
   if (act === 'totop') { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   if (act === 'goto-kids') { const el = document.getElementById('kids'); if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); } return; }
   if (act === 'goto-ch') { e.preventDefault(); const el = document.getElementById('ch-' + t.dataset.idx); if (window.innerWidth <= 1000) { const d = t.closest('details'); if (d) d.open = false; } if (el) el.scrollIntoView({ block: 'start' }); return; }
