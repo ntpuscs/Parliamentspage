@@ -578,7 +578,7 @@ dialog.gwpv[open]{display:flex;flex-direction:column}
       <button type="button" class="secbtn" id="loginBack">返回首頁</button>
     </div>
     <h1>秘書處登入</h1>
-    <p class="intro">此區僅供學生議會秘書處使用。</p>
+    <p class="intro">此區僅供學生議會秘書處使用，請用會內系統的帳號密碼登入（帳號身分須為「秘書處」）。已登入會內系統的秘書處帳號會自動進入。</p>
   </header>
   <form class="form" id="loginForm" autocomplete="off">
     <label for="u">帳號</label>
@@ -2071,6 +2071,7 @@ function show(name) {
 // 秘書處登入：存 Apps Script 發的通行碼（12 小時有效），新增／刪除會議時要帶上
 const secTok = () => { try { return sessionStorage.getItem('secTok') || ''; } catch (e) { return ''; } };
 const isAuthed = () => !!secTok();
+let secAuto = false; // 正在用會內登入換秘書處通行碼
 const setAuthed = (t) => { try { sessionStorage.removeItem('sec'); t ? sessionStorage.setItem('secTok', t) : sessionStorage.removeItem('secTok'); } catch (e) {} };
 /* ====== 會內系統登入 ======
    帳號密碼放在秘書處試算表的「會內帳號」工作表，由 Apps Script 驗證；網頁裡不存任何帳密。 */
@@ -2122,6 +2123,15 @@ function route() {
   if (PAGE_ROLES[h] && PAGE_ROLES[h].indexOf(getRole()) === -1) {
     memberNote = '您的帳號身分（' + (getRole() || '未設定') + '）不能使用這項功能。'; go('member'); return;
   }
+  // 已用秘書處身分登入會內系統：直接換一組秘書處通行碼，不用再輸入一次帳密
+  if (h === 'sec' && !isAuthed() && isMember() && getRole() === '秘書處' && !secAuto) {
+    secAuto = true;
+    postForm({ type: 'secLogin', memberToken: getTok() }, '-')
+      .then((out) => { if (out.token) setAuthed(out.token); })
+      .catch(() => {})
+      .finally(() => { secAuto = false; if (location.hash.replace(/^#\/?/, '') === 'sec') show(isAuthed() ? 'sec' : 'login'); });
+    return;
+  }
   const map = { '': 'home', bills: 'pub', history: 'history', member: 'member', reply: 'reply', proposal: 'proposal', suggest: 'suggest', request: 'request', invite: 'invite', docs: 'docs', petition: 'petition', sec: isAuthed() ? 'sec' : 'login' };
   show(map[h] || 'home');
 }
@@ -2151,9 +2161,14 @@ $('loginForm').addEventListener('submit', async (e) => {
   const btn = $('loginForm').querySelector('button[type="submit"]'), label = btn.textContent;
   btn.disabled = true; btn.textContent = '登入中…'; $('loginErr').textContent = '';
   try {
-    const out = await postForm({ type: 'secLogin', user: $('u').value.trim(), pass: $('pw').value }, '-');
+    const pw = $('pw').value;
+    const out = await postForm({ type: 'secLogin', user: $('u').value.trim(), pass: pw }, '-');
     if (!out.token) throw new Error('系統尚未更新完成，請稍後再試。（管理者：請把 Apps Script 部署為「新版本」）');
-    setAuthed(out.token); $('pw').value = ''; route();
+    setAuthed(out.token); $('pw').value = '';
+    // 帳密跟會內系統相同：順便登入會內系統（之後就不用再登入一次）
+    if (!isMember()) postForm({ type: 'login', user: $('u').value.trim(), pass: pw }, '-')
+      .then((m) => { if (m.token) { setTok(m.token, m.name); setRole(m.role || '', m.units || []); } }).catch(() => {});
+    route();
   } catch (err) {
     $('loginErr').textContent = err.message; $('pw').value = ''; $('pw').focus();
   } finally { btn.disabled = false; btn.textContent = label; }
