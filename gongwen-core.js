@@ -232,9 +232,9 @@ var GW = (function () {
   /** 函（信封不開窗紙本函）。org：機關設定 */
   function layoutHan(doc, org) {
     var out = [], half = PAGE.content * 0.5;
-    // 檔號、保存年限：首頁右上方，10 點字
-    out.push(P('檔　　號：' + t(doc.fileNo), SIZE.ref, { indent: PAGE.content * 0.72, tag: 'fileNo' }));
-    out.push(P('保存年限：' + t(doc.keepYears), SIZE.ref, { indent: PAGE.content * 0.72, after: 6, tag: 'keepYears' }));
+    // 檔號、保存年限：首頁右上方，10 點字；一律留白（由承辦人列印後視需要手寫）
+    out.push(P('檔　　號：', SIZE.ref, { indent: PAGE.content * 0.72, tag: 'fileNo' }));
+    out.push(P('保存年限：', SIZE.ref, { indent: PAGE.content * 0.72, after: 6, tag: 'keepYears' }));
     // 機關全銜＋文別：20 點字置中
     out.push(P(t(org.fullName) + '　函', SIZE.title, { align: 'center', after: 6, tag: 'title' }));
     // 地址、聯絡方式：12 點字，從版面中線起
@@ -262,8 +262,8 @@ var GW = (function () {
   function layoutLing(doc, org) {
     var out = [];
     // 檔號、保存年限：與函相同，首頁右上方 10 點字
-    out.push(P('檔　　號：' + t(doc.fileNo), SIZE.ref, { indent: PAGE.content * 0.72, tag: 'fileNo' }));
-    out.push(P('保存年限：' + t(doc.keepYears), SIZE.ref, { indent: PAGE.content * 0.72, after: 6, tag: 'keepYears' }));
+    out.push(P('檔　　號：', SIZE.ref, { indent: PAGE.content * 0.72, tag: 'fileNo' }));
+    out.push(P('保存年限：', SIZE.ref, { indent: PAGE.content * 0.72, after: 6, tag: 'keepYears' }));
     out.push(P(t(org.fullName) + '　令', SIZE.title, { align: 'center', after: 6, tag: 'title' }));
     out.push(P('', SIZE.info, { lineHeight: 0, tag: 'sealAnchor' })); // 關防錨點：機關全銜正下方
     out.push(labeled('發文日期：', rocDate(doc.date), SIZE.info, { tag: 'date' }));
@@ -282,8 +282,8 @@ var GW = (function () {
   /** 公告：主旨、依據、公告事項；印信蓋在發文資訊右方（留足印信高度再接主旨），文末署名 */
   function layoutGong(doc, org) {
     var out = [];
-    out.push(P('檔　　號：' + t(doc.fileNo), SIZE.ref, { indent: PAGE.content * 0.72, tag: 'fileNo' }));
-    out.push(P('保存年限：' + t(doc.keepYears), SIZE.ref, { indent: PAGE.content * 0.72, after: 6, tag: 'keepYears' }));
+    out.push(P('檔　　號：', SIZE.ref, { indent: PAGE.content * 0.72, tag: 'fileNo' }));
+    out.push(P('保存年限：', SIZE.ref, { indent: PAGE.content * 0.72, after: 6, tag: 'keepYears' }));
     out.push(P(t(org.fullName) + '　公告', SIZE.title, { align: 'center', after: 6, tag: 'title' }));
     out.push(P('', SIZE.info, { lineHeight: 0, tag: 'sealAnchor' })); // 關防錨點：機關全銜正下方
     out.push(labeled('發文日期：', rocDate(doc.date), SIZE.info, { tag: 'date' }));

@@ -820,7 +820,7 @@ dialog.gwpv[open]{display:flex;flex-direction:column}
   <div class="gwwarn" id="gwMobile" hidden style="margin-top:28px;font-size:17px"><b>請改用電腦操作公文生成。</b><br>公文 PDF 必須使用電腦內建的「標楷體」產生，手機與平板沒有這個字型，因此無法在手機上製作公文。請用 Windows 或 Mac 電腦的 Chrome、Edge 開啟議會服務，登入會內系統後再使用。</div>
   <div id="gwDesk">
   <div class="gwfont" id="gwFont1" style="margin-top:28px"></div>
-  <div class="notice" id="gwOrgBox" style="margin-top:28px"><div class="sub">發文機關</div><div class="gwagency" id="gwAgency">讀取中…</div><div class="sub" id="gwAcct"></div></div>
+  <div class="notice" id="gwOrgBox" style="margin-top:28px"><div class="sub">發文機關</div><div class="gwagency" id="gwAgency">讀取中…</div><div class="sub" id="gwAcct"></div><div id="gwAgSwitch" hidden></div></div>
   <div class="gwwarn" id="gwMissing" hidden style="margin-top:16px"></div>
   <p class="err" id="gwDocsErr" role="alert"></p>
   <h2 class="gwh2">建立公文</h2>
@@ -843,7 +843,7 @@ dialog.gwpv[open]{display:flex;flex-direction:column}
     <div class="gwstatus" id="gwStatus"></div>
   </header>
   <div class="gwed">
-    <div class="notice"><div class="sub">發文機關（依登入帳號自動帶入）</div><div class="gwagency" id="gwAgency2"></div></div>
+    <div class="notice"><div class="sub">發文機關</div><div class="gwagency" id="gwAgency2"></div></div>
     <div class="gwfont" id="gwFont2"></div>
     <div class="gwinfo" id="gwSealedBox" hidden></div>
     <div class="gwrej" id="gwRejBox" hidden><label for="gwRejWhy">退回理由（申請人會看到）</label><textarea class="in" id="gwRejWhy" rows="2" maxlength="300"></textarea>
@@ -852,10 +852,6 @@ dialog.gwpv[open]{display:flex;flex-direction:column}
       <!-- 函與令共用 -->
       <div class="gwgrp">
         <h2>發文資訊</h2>
-        <div class="two">
-          <div class="fld"><label for="gwFileNo">檔號</label><input class="in" id="gwFileNo" data-k="fileNo" autocomplete="off"></div>
-          <div class="fld"><label for="gwKeep">保存年限</label><input class="in" id="gwKeep" data-k="keepYears" autocomplete="off" placeholder="例如：5年"></div>
-        </div>
         <div class="two">
           <div class="fld"><label for="gwDate">發文日期</label><input class="in" id="gwDate" data-k="date" type="date" aria-describedby="gwDateRoc"><div class="sub" id="gwDateRoc"></div></div>
           <div class="fld"><label for="gwDocNo">發文字號</label><input class="in" id="gwDocNo" data-k="docNo" autocomplete="off" aria-describedby="gwDocNoHint">
@@ -2088,8 +2084,8 @@ const setTok = (t, n) => { try {
 } catch (e) {} };
 const isMember = () => !!getTok();
 const FULL_ROLES = ['學生議員', '秘書處'];
-const REPLY_ROLES = ['學生會', '學生法院', '秘書處'];
-const PAGE_ROLES = { suggest: FULL_ROLES, request: FULL_ROLES, invite: FULL_ROLES, reply: REPLY_ROLES, docs: ['學生會', '秘書處'] };
+const REPLY_ROLES = ['學生會', '學生法院', '秘書處', '選委會'];
+const PAGE_ROLES = { suggest: FULL_ROLES, request: FULL_ROLES, invite: FULL_ROLES, reply: REPLY_ROLES, docs: ['學生會', '秘書處', '選委會'] };
 const getRole = () => { try { return localStorage.getItem('memberRole') || ''; } catch (e) { return ''; } };
 const getUnits = () => { try { return JSON.parse(localStorage.getItem('memberUnits') || '[]'); } catch (e) { return []; } };
 const isFull = () => FULL_ROLES.indexOf(getRole()) !== -1;
@@ -2910,15 +2906,16 @@ async function loadLive() {
 /* ====== 公文生成（函、令） ======
    後端：Apps Script「公文生成.gs」（type 以 doc 開頭）；排版與令文句型共用 gongwen-core.js（全域 GW）。
    發文機關一律由後端依登入帳號判定，網頁不傳機關名稱。關防印圖只在後端讀取，不會出現在網頁。 */
-const GW_ROLES = ['學生會', '秘書處'];
-const GWS = { init: null, list: [], filter: 'all', cur: null, hash: '', dirty: false, busy: false, pv: null, sealReq: null };
+const GW_ROLES = ['學生會', '秘書處', '選委會'];
+const gwAgSaved = () => { try { return sessionStorage.getItem('gwAgency') || ''; } catch (e) { return ''; } };
+const GWS = { ag: gwAgSaved(), init: null, list: [], filter: 'all', cur: null, hash: '', dirty: false, busy: false, pv: null, sealReq: null };
 const gwNewId = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 /** 和 postForm 相同，但失敗時保留後端回傳的 problems／conflict */
 async function gwPost(data) {
   let out;
   try {
-    const res = await fetch(FORM_API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ token: getTok() }, data)) });
+    const res = await fetch(FORM_API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ token: getTok(), agency: GWS.ag }, data)) });
     out = await res.json();
   } catch (err) { throw new Error('連線失敗，請確認網路後再試一次。'); }
   if (out.relogin) { setTok(''); afterLogin = location.hash.replace(/^#\/?/, '') || 'docs'; GWS.dirty = false; show('mlogin'); $('mLoginErr').textContent = out.error; }
@@ -2981,8 +2978,14 @@ function gwAsk(title, text, okText) {
   });
 }
 async function gwLoadInit(force) {
-  if (!GWS.init || force) GWS.init = await gwPost({ type: 'docInit' });
+  if (!GWS.init || force || GWS.init.agency !== GWS.ag) GWS.init = await gwPost({ type: 'docInit' });
   const i = GWS.init;
+  GWS.ag = i.agency; try { sessionStorage.setItem('gwAgency', i.agency); } catch (e) {}
+  // 可代多個機關發文（例如議會秘書處代學生議會、各委員會）：顯示切換鈕
+  const ags = i.agencies || [i.agency];
+  $('gwAgSwitch').hidden = ags.length < 2;
+  $('gwAgSwitch').innerHTML = ags.length < 2 ? '' : '<div class="sub" style="margin-top:12px">以哪個機關名義發文：</div><div class="row" role="group" aria-label="切換發文機關" style="margin-top:6px">' +
+    ags.map((a) => '<button type="button" class="chip pill" data-gwag="' + esc(a) + '" aria-pressed="' + (a === i.agency) + '">' + esc(a) + '</button>').join('') + '</div>';
   $('gwAgency').textContent = $('gwAgency2').textContent = i.org.fullName || i.agency + '（機關全銜尚未設定）';
   $('gwAcct').textContent = '登入帳號：' + i.account + (i.canSeal ? '・可正式用印' : '');
   $('gwMissing').hidden = !i.missing.length;
@@ -3004,6 +3007,11 @@ async function gwOpenDocs() {
     gwRenderList();
   } catch (err) { $('gwDocsErr').textContent = err.message; $('gwList').innerHTML = ''; }
 }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-gwag]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+  GWS.ag = b.dataset.gwag; GWS.filter = 'all';
+  gwOpenDocs();
+});
 function gwRenderList() {
   $('gwFilter').innerHTML = GW_FILTERS.map((f) => '<button type="button" class="chip pill" data-f="' + f[0] + '" aria-pressed="' + (GWS.filter === f[0]) + '">' + f[1] + '</button>').join('');
   const items = GWS.list.filter((x) => GWS.filter === 'all' || x.status === GWS.filter);
@@ -3032,6 +3040,7 @@ async function gwOpenDoc(param) {
       GWS.cur = { id: '', rev: 0, status: '草稿', content: gwBlank(param.slice(4)), createKey: gwNewId(), seals: [] };
     } else {
       const o = await gwPost({ type: 'docGet', id: param });
+      if (o.agency && o.agency !== GWS.ag) { GWS.ag = o.agency; await gwLoadInit(true); } // 公文屬於另一個可代發的機關
       GWS.cur = { id: o.id, rev: o.rev, status: o.status, sealId: o.sealId, source: o.source, updated: o.updated, updatedBy: o.updatedBy, seals: o.seals || [], request: o.request || null,
         content: Object.assign(gwBlank(o.content.kind || '函'), o.content) };
       GWS.cur.content.order = Object.assign(gwBlank('令').order, o.content.order || {});
