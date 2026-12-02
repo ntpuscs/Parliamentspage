@@ -165,7 +165,7 @@ const CATS = ['自治法規之制定、修正或廢止', '學生會政策', '學
 const T = [
   { n: 40, d: '交有關委員會審查', tag: '委員會審查', color: '#0F6B5C' },
   { n: 100, d: '送入大會辯論', tag: '大會辯論', color: '#1F4E9A' },
-  { n: 150, d: '要求校方或學生會提出正式的書面答覆', tag: '要求書面答覆', color: '#7A2E8E' },
+  { n: 150, d: '要求學生會或請求校方提出正式的書面答覆', tag: '書面答覆', color: '#7A2E8E' },
   { n: 400, d: '由學生議會函知選委會啟動公投審查程序', tag: '啟動公投審查', color: '#B42318' }
 ];
 const NOT_ALLOWED = [
@@ -527,13 +527,13 @@ function viewLanding() {
     ['10', '程序\n審查', '22%', 'rgba(247,244,236,.14)', '#F7F4EC'],
     ['40', '交委員會\n審查', '38%', 'rgba(247,244,236,.24)', '#F7F4EC'],
     ['100', '送大會\n辯論', '56%', 'rgba(247,244,236,.4)', '#F7F4EC'],
-    ['150', '要求正式\n回應', '76%', '#F7F4EC', '#1D2230'],
+    ['150', '請求正式\n回應', '76%', '#F7F4EC', '#1D2230'],
     ['400', '啟動公投\n審查', '100%', '#E8B04A', '#1D2230']
   ];
   const how = [
     ['01', '登入北大帳號', '以 @' + CONFIG.DOMAIN + ' 學校帳號登入，確認是本校學生。'],
     ['02', '提出或連署', '個人請願邀 10 位同學連署、經程序委員會審查後公開；也可以為同學的請願連署。'],
-    ['03', '追蹤處理進度', '公開後一個月內依連署人數交委員會、送大會，或要求校方、學生會正式回應。']
+    ['03', '追蹤處理進度', '公開後一個月內依連署人數交委員會、送大會，或要求學生會、請求校方正式回應。']
   ];
   const enter = authed() ? '進入請願系統' : '進入請願系統';
   app.innerHTML = '<div class="land">' +
@@ -883,7 +883,7 @@ function viewPlea() {
     '<div class="serif" style="font-size:18px;font-weight:700;padding-top:4px">一個月內連署達</div><dl style="margin:0;display:grid;grid-template-columns:4.2em 1fr;gap:8px 12px;font-size:15px;line-height:1.6">' +
     T.map((t) => '<dt style="font-weight:700">' + t.n + ' 人</dt><dd style="margin:0">' + t.d + (t.n === 400 ? '（請願人選擇請求者）' : '') + '</dd>').join('') + '</dl>' +
     '<div style="padding-top:12px;border-top:1px solid var(--line);font-size:15px;color:var(--muted)">有問題請洽議會秘書處：ntpuscs@gmail.com</div></aside></div>',
-    { title: '提出請願', lead: '個人請願須有 10 位同學連署（團體免），經程序委員會審查通過後開放公開連署，一個月內依連署人數交委員會審查、送大會辯論、要求書面答覆，或函知選委會啟動公投審查程序。', marquee: '請願須具真實姓名與學號，資料不實之請願不予受理。個人請願須填寫 10 位連署人並經確認；團體請願免。' });
+    { title: '提出請願', lead: '個人請願須有 10 位同學連署（團體免），經程序委員會審查通過後開放公開連署，一個月內依連署人數交委員會審查、送大會辯論、要求學生會或請求校方書面答覆，或函知選委會啟動公投審查程序。', marquee: '請願須具真實姓名與學號，資料不實之請願不予受理。個人請願須填寫 10 位連署人並經確認；團體請願免。' });
 
   const form = $('#plea');
   form.addEventListener('change', (e) => {
