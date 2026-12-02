@@ -439,6 +439,8 @@ dialog.cf::backdrop{background:rgba(29,34,48,.55)}
 .gwbadge{display:inline-flex;align-items:center;justify-content:center;min-width:2.4em;height:2.4em;border-radius:4px;background:var(--ink);color:var(--paper);font-family:'Noto Serif TC','Noto Serif CJK TC',serif;font-size:16px;font-weight:700}
 .gwst{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--grbg);color:var(--grfg);white-space:nowrap}
 .gwst.sealed{background:var(--infobg);color:var(--infofg)}
+.gwst.wait{background:var(--warnbg,#FFF4E5);color:var(--warn,#8A4B00)}
+.gwrej{display:flex;flex-direction:column;gap:10px;padding:16px;border:2px solid var(--ink);border-radius:4px}
 .gwed{display:flex;flex-direction:column;gap:26px;padding-top:28px;max-width:820px}
 .gwed fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:26px}
 .gwgrp{display:flex;flex-direction:column;gap:22px;padding:24px;border:1px solid var(--line);border-radius:4px}
@@ -844,6 +846,8 @@ dialog.gwpv[open]{display:flex;flex-direction:column}
     <div class="notice"><div class="sub">發文機關（依登入帳號自動帶入）</div><div class="gwagency" id="gwAgency2"></div></div>
     <div class="gwfont" id="gwFont2"></div>
     <div class="gwinfo" id="gwSealedBox" hidden></div>
+    <div class="gwrej" id="gwRejBox" hidden><label for="gwRejWhy">退回理由（申請人會看到）</label><textarea class="in" id="gwRejWhy" rows="2" maxlength="300"></textarea>
+      <div class="btnrow"><button type="button" class="primary" id="gwRejGo">確認退回</button><button type="button" class="secbtn" id="gwRejNo">取消</button></div></div>
     <fieldset id="gwFs">
       <!-- 函與令共用 -->
       <div class="gwgrp">
@@ -2987,7 +2991,7 @@ async function gwLoadInit(force) {
 }
 
 // ---------- 入口與草稿清單 ----------
-const GW_FILTERS = [['all', '全部'], ['草稿', '草稿'], ['已用印', '已用印']];
+const GW_FILTERS = [['all', '全部'], ['草稿', '草稿'], ['待核准', '待核准'], ['已用印', '已用印']];
 async function gwOpenDocs() {
   const mobile = gwIsMobile();
   $('gwMobile').hidden = !mobile; $('gwDesk').hidden = mobile;
@@ -3005,7 +3009,7 @@ function gwRenderList() {
   const items = GWS.list.filter((x) => GWS.filter === 'all' || x.status === GWS.filter);
   $('gwList').innerHTML = items.length ? items.map((x) =>
     '<a class="gwli" href="#doc/' + encodeURIComponent(x.id) + '"><span class="gwbadge" aria-label="文別">' + esc(x.kind) + '</span>' +
-    '<span class="t">' + esc(x.title) + '</span><span class="gwst' + (x.status === '已用印' ? ' sealed' : '') + '">' + esc(x.status) + '</span>' +
+    '<span class="t">' + esc(x.title) + '</span><span class="gwst' + (x.status === '已用印' ? ' sealed' : x.status === '待核准' ? ' wait' : '') + '">' + esc(x.status) + '</span>' +
     '<span class="m">' + esc(x.agency) + '・最後修改 ' + esc(x.updated) + (x.updatedBy ? '（' + esc(x.updatedBy) + '）' : '') + '・第 ' + x.rev + ' 版' + (x.source ? '・另存自 ' + esc(x.source) : '') + '</span></a>').join('')
     : '<div class="sub">' + (GWS.list.length ? '沒有符合的公文。' : '目前沒有草稿。按上方「函」或「令」開始製作。') + '</div>';
 }
@@ -3028,7 +3032,7 @@ async function gwOpenDoc(param) {
       GWS.cur = { id: '', rev: 0, status: '草稿', content: gwBlank(param.slice(4)), createKey: gwNewId(), seals: [] };
     } else {
       const o = await gwPost({ type: 'docGet', id: param });
-      GWS.cur = { id: o.id, rev: o.rev, status: o.status, sealId: o.sealId, source: o.source, updated: o.updated, updatedBy: o.updatedBy, seals: o.seals || [],
+      GWS.cur = { id: o.id, rev: o.rev, status: o.status, sealId: o.sealId, source: o.source, updated: o.updated, updatedBy: o.updatedBy, seals: o.seals || [], request: o.request || null,
         content: Object.assign(gwBlank(o.content.kind || '函'), o.content) };
       GWS.cur.content.order = Object.assign(gwBlank('令').order, o.content.order || {});
     }
@@ -3049,8 +3053,15 @@ function gwFill() {
   $('gwPrefix').hidden = !(GWS.init.org.docNoPrefix);
   gwTree('explain'); gwTree('measures'); gwTree('notices'); gwOrderUi(); gwMisc(); gwStale();
   $('gwFs').disabled = gwLocked();
-  $('gwSealedBox').hidden = !gwLocked();
-  $('gwSealedBox').textContent = gwLocked() ? '這份公文已用印（' + GWS.cur.sealId + '，第 ' + GWS.cur.rev + ' 版），內容已鎖定。要修改請按「另存為新草稿」；原用印版本與紀錄會保留。用印不代表已寄送或完成發文登記。' : '';
+  const st = GWS.cur.status, rq = GWS.cur.request || null;
+  const rejected = st === '草稿' && rq && rq.reason && rq.rev === GWS.cur.rev;
+  $('gwSealedBox').hidden = !(gwLocked() || rejected);
+  $('gwSealedBox').textContent = st === '待核准'
+    ? '已送出用印申請（' + (rq ? rq.by + '，' + rq.time + '，' : '') + '第 ' + GWS.cur.rev + ' 版），等待可用印帳號核准，內容已鎖定。' + (GWS.init.canSeal ? '請預覽確認後按「核准用印並匯出」，或「退回」並說明理由。' : '要修改請先按「撤回申請」。')
+    : st === '已用印'
+      ? '這份公文已用印（' + GWS.cur.sealId + '，第 ' + GWS.cur.rev + ' 版），內容已鎖定。要修改請按「另存為新草稿」；原用印版本與紀錄會保留。用印不代表已寄送或完成發文登記。'
+      : rejected ? '用印申請已被退回（' + rq.rejectedBy + '，' + rq.rejectedAt + '）。理由：' + rq.reason : '';
+  $('gwRejBox').hidden = true;
   $('gwSeals').hidden = !GWS.cur.seals.length;
   $('gwSealList').innerHTML = GWS.cur.seals.map((s) => '<li>' + esc(s.id) + '｜第 ' + s.rev + ' 版｜' + esc(s.seal) + '｜' + esc(s.by) + '｜' + esc(s.time) +
     ' <button type="button" class="gwlink" data-sealpdf="' + esc(s.id) + '">下載用印 PDF</button></li>').join('');
@@ -3064,12 +3075,19 @@ function gwStatus() {
     : '新的草稿・' + (GWS.dirty ? '<b style="color:var(--warn)">尚未儲存</b>' : '尚未儲存');
 }
 function gwBar() {
-  const canSeal = GWS.init && GWS.init.canSeal && gwC().kind !== '函'; // 函不用印
-  $('gwBar').innerHTML = gwLocked()
+  const sealable = GWS.init && gwC().kind !== '函'; // 函不用印
+  const canSeal = sealable && GWS.init.canSeal, canReq = sealable && GWS.init.canRequest;
+  const st = GWS.cur.status;
+  $('gwBar').innerHTML = st === '已用印'
     ? '<button type="button" class="primary" data-act="sealpdf">下載用印 PDF</button><button type="button" class="secbtn" data-act="copy">另存為新草稿</button>'
-    : '<button type="button" class="primary" data-act="save">儲存草稿</button><button type="button" class="secbtn" data-act="preview">預覽</button>' +
-      '<button type="button" class="secbtn" data-act="download">下載草稿 PDF</button><span class="sp"></span>' +
-      (canSeal ? '<button type="button" class="secbtn" data-act="seal">確認用印並匯出</button>' : '');
+    : st === '待核准'
+      ? '<button type="button" class="secbtn" data-act="preview">預覽</button><button type="button" class="secbtn" data-act="download">下載草稿 PDF</button><span class="sp"></span>' +
+        (canSeal ? '<button type="button" class="secbtn" data-act="reject">退回</button><button type="button" class="primary" data-act="seal">核准用印並匯出</button>'
+          : '<button type="button" class="secbtn" data-act="withdraw">撤回申請</button>')
+      : '<button type="button" class="primary" data-act="save">儲存草稿</button><button type="button" class="secbtn" data-act="preview">預覽</button>' +
+        '<button type="button" class="secbtn" data-act="download">下載草稿 PDF</button><span class="sp"></span>' +
+        (canSeal ? '<button type="button" class="secbtn" data-act="seal">確認用印並匯出</button>'
+          : canReq ? '<button type="button" class="secbtn" data-act="request">申請用印</button>' : '');
 }
 function gwMisc() {
   const c = gwC();
@@ -3209,16 +3227,20 @@ async function gwPdf(purpose) {
   const r = await GWPDF.render(GWS.cur.content, GWS.init.org, null);
   return { bytes: r.bytes, rev: GWS.cur.rev, name: gwFileName('（草稿）') };
 }
-function gwPreview(out, canSealThis) {
+function gwPreview(out, mode) { // mode：'seal' 用印、'request' 申請用印、其他＝單純預覽
+  const canSealThis = mode === 'seal', req = mode === 'request';
   if (GWS.pv && GWS.pv.url) URL.revokeObjectURL(GWS.pv.url);
   const url = URL.createObjectURL(gwBlob(out.bytes));
   GWS.pv = { url: url, out: out, rev: out.rev };
   $('gwPvF').src = url; $('gwPvOpen').href = url;
-  $('gwPvT').textContent = canSealThis ? '用印前確認：第 ' + out.rev + ' 版' : '公文預覽（第 ' + out.rev + ' 版）';
+  GWS.pv.mode = mode;
+  $('gwPvT').textContent = canSealThis ? '用印前確認：第 ' + out.rev + ' 版' : req ? '申請用印前確認：第 ' + out.rev + ' 版' : '公文預覽（第 ' + out.rev + ' 版）';
   $('gwPvP').textContent = canSealThis
     ? '請確認內容無誤。按「確認用印並匯出」會以本機關「' + (GWS.init.sealName || '關防') + '」為這一版用印並留存 PDF；用印後內容鎖定，不代表已寄送或完成發文登記。'
+    : req ? '請確認內容無誤。送出後這一版會鎖定，等待可用印帳號（例如會長）核准用印；核准前可以撤回。'
     : '這就是下載的 PDF（未用印，標楷體）。';
-  $('gwPvSeal').hidden = !canSealThis;
+  $('gwPvSeal').hidden = !(canSealThis || req);
+  $('gwPvSeal').textContent = req ? '送出用印申請' : '確認用印並匯出';
   $('gwPv').showModal();
 }
 $('gwPvClose').addEventListener('click', () => $('gwPv').close());
@@ -3226,6 +3248,16 @@ $('gwPvDown').addEventListener('click', () => { if (GWS.pv) gwSaveFile(GWS.pv.ou
 $('gwPvSeal').addEventListener('click', async () => {
   const btn = $('gwPvSeal'); if (btn.disabled) return;
   const rev = GWS.pv.rev;
+  if (GWS.pv.mode === 'request') {
+    btn.disabled = true; btn.textContent = '送出中…';
+    try {
+      await gwPost({ type: 'docRequest', id: GWS.cur.id, rev: rev });
+      $('gwPv').close(); await gwOpenDoc(GWS.cur.id);
+      $('gwErr').innerHTML = '<div class="gwinfo">已送出用印申請（第 ' + rev + ' 版），等待核准。</div>';
+    } catch (err) { $('gwPv').close(); gwShowErr(err); }
+    finally { btn.disabled = false; btn.textContent = '送出用印申請'; }
+    return;
+  }
   if (!GWS.sealReq || GWS.sealReq.rev !== rev || GWS.sealReq.id !== GWS.cur.id) GWS.sealReq = { id: GWS.cur.id, rev: rev, key: gwNewId() };
   btn.disabled = true; btn.textContent = '用印中…';
   try {
@@ -3252,11 +3284,23 @@ $('gwBar').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const act = b.dataset.act;
   if (act === 'save') gwRun(b, '儲存中…', async () => { await gwSave(); $('gwErr').innerHTML = '<div class="gwinfo">已儲存（第 ' + GWS.cur.rev + ' 版）。</div>'; });
-  if (act === 'preview') gwRun(b, '產生中…', async () => gwPreview(await gwPdf('preview'), false));
+  if (act === 'preview') gwRun(b, '產生中…', async () => gwPreview(await gwPdf('preview'), ''));
+  if (act === 'request') gwRun(b, '產生中…', async () => gwPreview(await gwPdf('preview'), 'request'));
+  if (act === 'withdraw') gwRun(b, '撤回中…', async () => { await gwPost({ type: 'docWithdraw', id: GWS.cur.id }); await gwOpenDoc(GWS.cur.id); $('gwErr').innerHTML = '<div class="gwinfo">已撤回用印申請，可以繼續修改。</div>'; });
+  if (act === 'reject') { $('gwRejBox').hidden = false; $('gwRejWhy').focus(); }
   if (act === 'download') gwRun(b, '產生中…', async () => { const o = await gwPdf('download'); gwSaveFile(o.bytes, o.name); });
-  if (act === 'seal') gwRun(b, '產生中…', async () => gwPreview(await gwPdf('preview'), true));
+  if (act === 'seal') gwRun(b, '產生中…', async () => gwPreview(await gwPdf('preview'), 'seal'));
   if (act === 'sealpdf') gwRun(b, '下載中…', async () => { const o = await gwPost({ type: 'docSealPdf', sealId: GWS.cur.sealId }); gwSaveFile(o.pdf, o.name); });
   if (act === 'copy') gwRun(b, '建立中…', async () => { const o = await gwPost({ type: 'docCopy', id: GWS.cur.id, createKey: gwNewId() }); go('doc/' + o.id); });
+});
+$('gwRejNo').addEventListener('click', () => { $('gwRejBox').hidden = true; });
+$('gwRejGo').addEventListener('click', () => {
+  const why = $('gwRejWhy').value.trim();
+  if (!why) { $('gwRejWhy').focus(); return; }
+  gwRun($('gwRejGo'), '退回中…', async () => {
+    await gwPost({ type: 'docReject', id: GWS.cur.id, reason: why }); $('gwRejWhy').value = '';
+    await gwOpenDoc(GWS.cur.id); $('gwErr').innerHTML = '<div class="gwinfo">已退回用印申請，申請人可以修改後重新申請。</div>';
+  });
 });
 $('gwSealList').addEventListener('click', (e) => {
   const b = e.target.closest('[data-sealpdf]'); if (!b) return;

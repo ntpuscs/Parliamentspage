@@ -254,6 +254,7 @@ var GW = (function () {
     out.push(labeled('正本：', list(doc.mainCopies).join('、'), SIZE.info, { before: 14, tag: 'main' }));
     out.push(labeled('副本：', list(doc.ccCopies).join('、'), SIZE.info, { tag: 'cc' }));
     out.push(P(t(org.signHan), SIZE.sign, { indent: half, before: 30, after: t(org.signHan) ? 0 : SIGN_BLANK, tag: 'sign' })); // 函不蓋印信 // 署名留空＝預留空白由首長親蓋簽字章
+    authNote(org, out);
     return out;
   }
 
@@ -274,6 +275,7 @@ var GW = (function () {
       out.push(P(t(line), SIZE.main, { tag: 'body' }));
     });
     out.push(P(t(org.signLing), SIZE.sign, { indent: PAGE.content * 0.4, before: 40, after: t(org.signLing) ? 0 : SIGN_BLANK, tag: 'sign' }));
+    authNote(org, out);
     return out;
   }
 
@@ -293,7 +295,13 @@ var GW = (function () {
     if (t(doc.basis)) out.push(labeled('依據：', t(doc.basis), SIZE.main, { tag: 'basis' }));
     section('公告事項', doc.notices, out, 0);
     out.push(P(t(org.signGong), SIZE.sign, { indent: PAGE.content * 0.4, before: 40, after: t(org.signGong) ? 0 : SIGN_BLANK, tag: 'sign' }));
+    authNote(org, out);
     return out;
+  }
+
+  /** 決行註記（例如「依業務分層規定授權秘書處決行」）：署名下方一行，12 點字 */
+  function authNote(org, out) {
+    if (t(org.authNote)) out.push(P(t(org.authNote), SIZE.info, { indent: PAGE.content * 0.4, tag: 'authNote' }));
   }
 
   function layout(doc, org) {
