@@ -509,7 +509,8 @@ const ACTS = {
   cmSide: (el) => cmSide(el),
   cmDel: (el) => cmDel(el),
   secHide: (el) => secHide(el),
-  secUnhide: (el) => secUnhide(el)
+  secUnhide: (el) => secUnhide(el),
+  secLetter: (el) => secLetter(el)
 };
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
@@ -1127,7 +1128,7 @@ async function viewSecPetition(id) {
       thOf(p).map((t) => '<div class="field"><label class="label" for="n' + t.n + '" style="font-size:15px">' + t.n + ' 人・' + t.tag + (p.count >= t.n ? '' : ' <span class="opt">（尚未達到）</span>') + '</label>' +
         '<input id="n' + t.n + '" name="n' + t.n + '" class="input sm" value="' + esc((p.notes || {})[t.n] || '') + '"></div>').join('') +
       '<div id="nt-err" role="alert"></div><button type="submit" class="btn primary">儲存處理進度</button>' +
-      (p.count >= 150 ? '<a class="btn" href="#/secr/' + encodeURIComponent(p.pid) + '">前往正式回應</a>' : '') + '</form>';
+      (p.count >= 150 ? '<a class="btn" href="#/secr/' + encodeURIComponent(p.pid) + '">前往正式回應</a>' : '') + '</form>' + letterBox(p);
   } else if (p.res) {
     right = '<div class="stack" style="gap:10px"><div class="h3">程序審查結果</div><dl class="dl"><dt>會次</dt><dd>' + esc(p.mt) + '</dd><dt>審查日期</dt><dd>' + fmt(p.md) + '</dd><dt>結果</dt><dd>' + esc(p.res) + '</dd>' +
       (p.why ? '<dt>理由</dt><dd>' + esc(p.why) + '</dd>' : '') + (p.note ? '<dt>說明</dt><dd>' + esc(p.note) + '</dd>' : '') + '</dl></div>';
@@ -1180,6 +1181,43 @@ async function viewSecPetition(id) {
     catch (err) { $('#nt-err').innerHTML = '<div class="alert">' + esc(err.message) + '</div>'; }
     btn.disabled = false;
   });
+}
+
+// 連署達門檻時寄出的公文
+function letterBox(p) {
+  const sent = p.sent || {};
+  const btn = (t, label, primary) => '<button type="button" class="btn sm' + (primary ? ' primary' : '') + '" data-act="secLetter" data-th="' + t + '">' + label + '</button>';
+  return '<section class="stack" style="gap:10px;padding-top:18px;border-top:1px solid var(--line)"><div class="h4">門檻公文</div>' +
+    '<div class="hint" style="margin:0">連署剛好達到門檻時，系統自動寄公文給請願人，副本寄秘書處。</div>' +
+    thOf(p).map((t) => {
+      const r = sent[t.n];
+      let st;
+      if (r && !r.pending) {
+        st = (r.no ? esc(r.no) : '已寄通知信（未附公文）') + '・' + esc(String(r.at).slice(0, 10).replace(/-/g, '/')) +
+          (r.file ? '・<a href="' + esc(r.file.url) + '" target="_blank" rel="noopener">開啟 PDF</a>' : '') +
+          (r.mailed === false ? '・<span style="color:var(--orange);font-weight:700">信件未寄出</span>' : '') +
+          (r.err ? '<div class="hint" style="margin:2px 0 0;color:var(--orange)">' + esc(r.err) + '</div>' : '') +
+          '<div style="margin-top:6px">' + btn(t.n, '重寄', false) + '</div>';
+      } else if (r && r.pending) {
+        st = '<span style="color:var(--orange);font-weight:700">寄送中斷</span><div style="margin-top:6px">' + btn(t.n, '寄出公文', true) + '</div>';
+      } else if (p.count >= t.n) {
+        st = '已達到，尚未寄出<div style="margin-top:6px">' + btn(t.n, '寄出公文', true) + '</div>';
+      } else {
+        st = '<span style="color:var(--muted)">尚未達到</span>';
+      }
+      return '<div style="font-size:15px;line-height:1.7"><strong>' + t.n + ' 人</strong>　' + st + '</div>';
+    }).join('') + '</section>';
+}
+function secLetter(el) {
+  const id = route().b, p = S.sec && S.sec.find((x) => x.id === id);
+  if (!p) return;
+  const th = Number(el.dataset.th), again = !!(p.sent && p.sent[th] && !p.sent[th].pending);
+  showModal((again ? '重寄 ' : '寄出 ') + th + ' 人公文', '<p style="margin:0;font-size:16px;line-height:1.7">系統會產生公文 PDF，寄給請願人，副本寄秘書處' +
+    (again ? '。<strong>重寄會使用新的發文字號。</strong>' : '。') + '</p>', '確認寄出', async () => {
+    await api('secLetter', { pid: p.pid, th: th });
+    closeModal(); toast('已寄出公文');
+    S.sec = null; viewSecPetition(id);
+  }, { cancel: '取消' });
 }
 
 async function loadSecComments(pid) {
