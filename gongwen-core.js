@@ -312,8 +312,8 @@ var GW = (function () {
   /** 用印位置預設值（毫米，相對於錨點段落左上角；可在「公文機關設定」改） */
   function defaultSealPos(kind, wMm) {
     var contentMm = PAGE.content / CM * 10;
-    // 比照實際公文：關防右緣約在紙張右邊界內 0.5 公分（伸入右側留白）
-    return { x: contentMm + 20 - wMm, y: SEAL_TOP_GAP }; // 只有令、公告用印；函不用印
+    // 比照實際公文：關防右緣對齊正文右緣，上緣緊接機關全銜下方
+    return { x: contentMm - wMm, y: SEAL_TOP_GAP }; // 只有令、公告用印（函不用印）；關防右緣對齊正文右緣
   }
 
   return {
