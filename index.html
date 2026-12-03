@@ -360,6 +360,21 @@ a.primary{display:inline-flex;align-items:center;text-decoration:none;margin-top
 .grid7 .dots{display:none;gap:3px;flex-wrap:wrap}
 .grid7 .dots i{width:7px;height:7px;border-radius:50%}
 .mlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+/* 議案進度 */
+.pgtools{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:8px}
+.pglist{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--line)}
+.pglist li{display:grid;grid-template-columns:8.5em 1fr auto;gap:4px 16px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.pglist li.on{background:var(--infobg)}
+.pglist .id{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.pglist .t{font-size:16px;line-height:1.5;min-width:0}
+.pglist .t small{display:block;font-size:13px;color:var(--muted)}
+.pglist .secbtn{min-height:36px;padding:0 14px;font-size:14px}
+@media (max-width:640px){.pglist li{grid-template-columns:1fr auto}.pglist .id{grid-column:1/-1}}
+.pgedit{margin-top:16px;padding:18px;border:2px solid var(--ink);border-radius:6px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px 20px}
+.pgedit .full{grid-column:1/-1}
+.pgedit .btnrow{grid-column:1/-1;margin:0}
+.pgquick{display:flex;gap:8px;flex-wrap:wrap}
+.pgquick .secbtn{min-height:36px;padding:0 12px;font-size:14px}
 /* 系統設定 */
 .cfgsec{border-top:2px solid var(--ink);padding-top:20px;margin-top:28px}
 .cfgsec h3{font-size:22px;font-weight:700;margin:0 0 6px}
@@ -754,6 +769,7 @@ header{padding-top:40px}
   <nav class="sectabs" role="tablist" aria-label="議事作業功能">
     <button type="button" role="tab" id="stab-agenda" aria-controls="secAgenda" data-st="agenda"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>議程與會議記錄</button>
     <button type="button" role="tab" id="stab-meet" aria-controls="secMeet" data-st="meet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>會議期程</button>
+    <button type="button" role="tab" id="stab-prog" aria-controls="secProg" data-st="prog"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 12h3M14 12h3"/></svg>議案進度</button>
     <button type="button" role="tab" id="stab-photo" aria-controls="secPhoto" data-st="photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4.5 21c1-4 4-6 7.5-6s6.5 2 7.5 6"/></svg>議員照片裁切</button>
     <button type="button" role="tab" id="stab-cfg" aria-controls="secCfg" data-st="cfg" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>系統設定</button>
   </nav>
@@ -810,6 +826,26 @@ header{padding-top:40px}
     <div style="font-size:16px;font-weight:700;margin-top:8px">即將舉行的會議</div>
     <ul class="mlist" id="mtList"></ul>
     <button type="button" class="more" id="mtPast" style="align-self:flex-start">顯示過去的會議</button>
+  </section>
+
+  <section class="agenda sectab" id="secProg" role="tabpanel" aria-labelledby="stab-prog" hidden>
+    <h2 style="font-size:30px;font-weight:700">議案進度</h2>
+    <p class="hint" style="font-size:15px">更新議案的目前關卡、狀態、審查單位與最新說明，存檔後議案查詢約 1 分鐘內更新。每次修改都會記在試算表「議案修改紀錄」。</p>
+    <div class="pgtools">
+      <div class="fld" style="flex:1;min-width:220px"><label for="pgQ">搜尋議案</label><input class="in" id="pgQ" type="search" placeholder="編號或案名，例如 27-005" autocomplete="off"></div>
+      <label class="cfgchk"><input type="checkbox" id="pgOpen" checked> 只顯示審查中</label>
+    </div>
+    <p class="msg" id="pgMsg" role="status"></p>
+    <form class="pgedit" id="pgForm" hidden novalidate>
+      <div class="full"><div style="font-size:13px;color:var(--muted)" id="pgId"></div><div style="font-size:20px;font-weight:700;line-height:1.4" id="pgTitle"></div></div>
+      <div class="fld"><label for="pgStage">目前關卡</label><select class="in" id="pgStage"></select></div>
+      <div class="fld"><label for="pgStatus">狀態</label><select class="in" id="pgStatus"><option>審查中</option><option>已通過</option><option>已退回</option><option>已撤案</option></select></div>
+      <div class="fld"><label for="pgCom">審查單位</label><input class="in" id="pgCom" list="pgComList" maxlength="40" autocomplete="off" placeholder="例如：法制委員會"><datalist id="pgComList"><option>程序委員會</option><option>法制委員會</option><option>財務委員會</option><option>文務委員會</option></datalist></div>
+      <div class="fld full"><label for="pgNote">最新說明</label><input class="in" id="pgNote" maxlength="300" autocomplete="off" placeholder="例如：12/10 第 5 次常會一讀通過，交付法制委員會審查"></div>
+      <div class="full pgquick" id="pgQuick"></div>
+      <div class="btnrow"><button type="submit" class="primary" id="pgSave" style="margin-top:0">儲存進度</button><button type="button" class="secbtn" id="pgCancel">取消</button></div>
+    </form>
+    <ul class="pglist" id="pgList"></ul>
   </section>
 
   <section class="agenda sectab" id="secCfg" role="tabpanel" aria-labelledby="stab-cfg" hidden>
@@ -2126,6 +2162,7 @@ async function load() {
     focusBill();
     if (views.proposer && !views.proposer.hidden) renderProposer();
     if (views.bill && !views.bill.hidden) renderBill();
+    if (views.sec && !views.sec.hidden && !$('secProg').hidden) pgRender();
     loadLawIndex();
   } catch (err) {
     const why = err && err.headers ? err.message : '無法連到試算表（' + (err && err.message ? err.message : '未知原因') + '）。請稍後再試，或聯絡議會秘書處。';
@@ -3031,7 +3068,7 @@ $('mtList').addEventListener('click', async (e) => {
 });
 
 /* ====== 秘書處後台選單 ====== */
-const SEC_TABS = ['agenda', 'meet', 'photo', 'cfg'];
+const SEC_TABS = ['agenda', 'meet', 'prog', 'photo', 'cfg'];
 function secTab(k, focus) {
   if (SEC_TABS.indexOf(k) === -1 || $('stab-' + k).hidden) k = 'agenda';
   SEC_TABS.forEach((t) => {
@@ -3041,6 +3078,7 @@ function secTab(k, focus) {
   });
   if (focus) $('stab-' + k).focus();
   try { sessionStorage.setItem('secTab', k); } catch (e) {}
+  if (k === 'prog') pgRender();
 }
 document.querySelector('.sectabs').addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b) secTab(b.dataset.st); });
 document.querySelector('.sectabs').addEventListener('keydown', (e) => {   // 左右方向鍵切換
@@ -3049,6 +3087,55 @@ document.querySelector('.sectabs').addEventListener('keydown', (e) => {   // 左
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); secTab(tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length], true); }
 });
 secTab((() => { try { return sessionStorage.getItem('secTab'); } catch (e) { return ''; } })());
+
+/* ====== 議事作業：議案進度（更新目前關卡、狀態、審查單位、最新說明） ====== */
+const PG = { id: null, prev: null };
+$('pgStage').innerHTML = STAGES.map((x) => '<option>' + esc(x) + '</option>').join('');
+function pgRender() {
+  const q = val('pgQ').toLowerCase(), only = $('pgOpen').checked;
+  const list = (S.bills || []).filter((b) => (!only || b.status === '審查中') &&
+    (!q || String(b.id).toLowerCase().indexOf(q) !== -1 || String(b.title).toLowerCase().indexOf(q) !== -1));
+  $('pgList').innerHTML = list.slice(0, 80).map((b) => '<li class="' + (b.id === PG.id ? 'on' : '') + '"><span class="id">' + esc(b.id) + '</span>' +
+    '<span class="t">' + esc(b.title) + '<small>' + esc(b.cat) + '・' + esc(STAGES[b.stage]) + '・' + esc(b.status) + (b.committee ? '・' + esc(b.committee) : '') + '</small></span>' +
+    '<button type="button" class="secbtn" data-pg="' + esc(b.id) + '">更新進度</button></li>').join('') ||
+    '<li style="display:block;color:var(--muted)">' + ((S.bills || []).length ? '沒有符合的議案' : '議案載入中…') + '</li>';
+}
+function pgOpen(b) {
+  PG.id = b.id;
+  PG.prev = { stage: STAGES[b.stage], status: b.status, committee: b.committee || '', note: b.note || '' };
+  $('pgId').textContent = b.id + '・' + b.cat; $('pgTitle').textContent = b.title;
+  $('pgStage').value = STAGES[b.stage]; $('pgStatus').value = b.status; $('pgCom').value = b.committee || ''; $('pgNote').value = b.note || '';
+  // 快速按鈕：推進到下一關（略過此類議案不適用的關卡）、通過、退回、撤案
+  const next = STAGES.slice(b.stage + 1).find((x) => !isNA(b, x));
+  $('pgQuick').innerHTML = (next ? '<button type="button" class="secbtn" data-pgq="next" data-v="' + esc(next) + '">推進到「' + esc(next) + '」</button>' : '') +
+    '<button type="button" class="secbtn" data-pgq="pass">標為已通過</button><button type="button" class="secbtn" data-pgq="back">標為已退回</button><button type="button" class="secbtn" data-pgq="drop">標為已撤案</button>';
+  $('pgForm').hidden = false; $('pgMsg').textContent = '';
+  pgRender(); $('pgForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); $('pgStage').focus();
+}
+$('pgQ').addEventListener('input', pgRender);
+$('pgOpen').addEventListener('change', pgRender);
+$('pgList').addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (!b) return; const x = (S.bills || []).find((y) => y.id === b.dataset.pg); if (x) pgOpen(x); });
+$('pgQuick').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pgq]'); if (!b) return;
+  const k = b.dataset.pgq;
+  if (k === 'next') { $('pgStage').value = b.dataset.v; $('pgStatus').value = '審查中'; }
+  else $('pgStatus').value = { pass: '已通過', back: '已退回', drop: '已撤案' }[k];
+});
+$('pgCancel').addEventListener('click', () => { $('pgForm').hidden = true; PG.id = null; pgRender(); });
+$('pgForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { type: 'billUpdate', id: PG.id, stage: $('pgStage').value, status: $('pgStatus').value, committee: val('pgCom'), note: val('pgNote'), prev: PG.prev };
+  const btn = $('pgSave'); btn.disabled = true; btn.textContent = '儲存中…';
+  try {
+    const out = await secPost(body);
+    $('pgForm').hidden = true; const id = PG.id; PG.id = null;
+    $('pgMsg').textContent = out.changed ? '已更新 ' + id + '：' + body.stage + '・' + body.status + '。' : id + ' 沒有變更。';
+    await load(); pgRender();
+  } catch (er) {
+    $('pgMsg').textContent = er.message;
+    if (/重新登入/.test(er.message)) { setAuthed(''); setTimeout(() => go('sec'), 1200); }
+  } finally { btn.disabled = false; btn.textContent = '儲存進度'; }
+});
 
 /* ====== 秘書處：系統設定（只限「系統管理帳號」；後端每次都會再檢查） ====== */
 const CFG = { data: null, probed: '', acc: null, cl: null };
