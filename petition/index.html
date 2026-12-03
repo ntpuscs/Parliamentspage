@@ -510,7 +510,8 @@ const ACTS = {
   cmDel: (el) => cmDel(el),
   secHide: (el) => secHide(el),
   secUnhide: (el) => secUnhide(el),
-  secLetter: (el) => secLetter(el)
+  secLetter: (el) => secLetter(el),
+  secAssign: () => secAssign()
 };
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
@@ -1047,7 +1048,7 @@ const SEC_HINT = {
   '不予受理': '不予受理的請願不會公開，理由已寫信通知請願人。',
   '正式回應': '連署達 150 人的請願：先登錄函請紀錄，收到校方或學生會的書面回應後再登錄公告。'
 };
-async function loadSec(force) { if (S.sec && !force) return; S.sec = (await api('secList')).items; }
+async function loadSec(force) { if (S.sec && !force) return; const d = await api('secList'); S.sec = d.items; S.secCm = d.committees || []; }
 const respSt = (p) => (p.resp ? '已回應' : p.req ? '待回應' : '待函請');
 
 async function viewSec() {
@@ -1128,7 +1129,7 @@ async function viewSecPetition(id) {
       thOf(p).map((t) => '<div class="field"><label class="label" for="n' + t.n + '" style="font-size:15px">' + t.n + ' 人・' + t.tag + (p.count >= t.n ? '' : ' <span class="opt">（尚未達到）</span>') + '</label>' +
         '<input id="n' + t.n + '" name="n' + t.n + '" class="input sm" value="' + esc((p.notes || {})[t.n] || '') + '"></div>').join('') +
       '<div id="nt-err" role="alert"></div><button type="submit" class="btn primary">儲存處理進度</button>' +
-      (p.count >= 150 ? '<a class="btn" href="#/secr/' + encodeURIComponent(p.pid) + '">前往正式回應</a>' : '') + '</form>' + letterBox(p);
+      (p.count >= 150 ? '<a class="btn" href="#/secr/' + encodeURIComponent(p.pid) + '">前往正式回應</a>' : '') + '</form>' + cmteBox(p) + letterBox(p);
   } else if (p.res) {
     right = '<div class="stack" style="gap:10px"><div class="h3">程序審查結果</div><dl class="dl"><dt>會次</dt><dd>' + esc(p.mt) + '</dd><dt>審查日期</dt><dd>' + fmt(p.md) + '</dd><dt>結果</dt><dd>' + esc(p.res) + '</dd>' +
       (p.why ? '<dt>理由</dt><dd>' + esc(p.why) + '</dd>' : '') + (p.note ? '<dt>說明</dt><dd>' + esc(p.note) + '</dd>' : '') + '</dl></div>';
@@ -1181,6 +1182,37 @@ async function viewSecPetition(id) {
     catch (err) { $('#nt-err').innerHTML = '<div class="alert">' + esc(err.message) + '</div>'; }
     btn.disabled = false;
   });
+}
+
+// 交付委員會：選好委員會後，用該委員會的信件範本寄信給請願人
+function cmteBox(p) {
+  const c = p.cmte, list = S.secCm || [];
+  let body;
+  if (p.count < 40) {
+    body = '<div class="hint" style="margin:0">連署達 40 人後，可以在這裡選擇交付的委員會，系統會寄該委員會的信給請願人。</div>';
+  } else if (!list.length) {
+    body = '<div class="hint" style="margin:0;color:var(--orange)">試算表「委員會」工作表還沒有資料，請先填入委員會名稱、主席與信件範本。</div>';
+  } else {
+    body = (c ? '<div style="font-size:15px;line-height:1.7"><strong>' + esc(c.name) + '</strong>（主席 ' + esc(c.chair || '未填') + '）・' + esc(String(c.at).slice(0, 10).replace(/-/g, '/')) +
+        (c.file ? '・<a href="' + esc(c.file.url) + '" target="_blank" rel="noopener">開啟信件 PDF</a>' : '') +
+        (c.mailed === false ? '・<span style="color:var(--orange);font-weight:700">信件未寄出</span>' : '') +
+        (c.err ? '<div class="hint" style="margin:2px 0 0;color:var(--orange)">' + esc(c.err) + '</div>' : '') + '</div>' : '') +
+      '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label class="label" for="cm-sel" style="font-size:15px">' + (c ? '改交或重寄' : '交付委員會') + '</label>' +
+      '<select id="cm-sel" class="input sm" style="flex:1 1 180px">' + list.map((x) => '<option value="' + esc(x.name) + '"' + (c && c.name === x.name ? ' selected' : '') + '>' + esc(x.name) + (x.ready ? '' : '（無信件範本）') + '</option>').join('') + '</select>' +
+      '<button type="button" class="btn sm' + (c ? '' : ' primary') + '" data-act="secAssign">' + (c ? '重新寄出' : '交付並寄信') + '</button></div>';
+  }
+  return '<section class="stack" style="gap:10px;padding-top:18px;border-top:1px solid var(--line)"><div class="h4">交付委員會</div>' + body + '</section>';
+}
+function secAssign() {
+  const id = route().b, p = S.sec && S.sec.find((x) => x.id === id);
+  const sel = $('#cm-sel');
+  if (!p || !sel) return;
+  const name = sel.value;
+  showModal('交付' + name, '<p style="margin:0;font-size:16px;line-height:1.7">系統會用' + esc(name) + '的信件範本，寄信給請願人，副本寄秘書處；連署頁「40 人」的處理進度若還沒填寫，會自動寫上「已交' + esc(name) + '審查」。</p>', '確認寄出', async () => {
+    await api('secAssign', { pid: p.pid, committee: name });
+    closeModal(); toast('已交付並寄信');
+    S.sec = null; S.list = null; viewSecPetition(id);
+  }, { cancel: '取消' });
 }
 
 // 連署達門檻時寄出的公文
