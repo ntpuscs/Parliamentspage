@@ -124,7 +124,7 @@ var GWPDF = (function () {
    */
   function paginate(blocks, measure) {
     var P = GW.PAGE, top = P.margin, bottom = P.height - P.margin, cw = P.content;
-    var pages = [[]], y = top, anchor = null, hy = P.margin * 0.3;
+    var pages = [[]], y = top, anchor = null, signAnchor = null, hy = P.margin * 0.3;
     function newPage() { pages.push([]); y = top; }
     blocks.forEach(function (b, bi) {
       // 檔號、保存年限：放在首頁上方留白處，不佔正文版面
@@ -146,12 +146,13 @@ var GWPDF = (function () {
         else if (b.align === 'right') x = P.margin + cw - measure(t, b.size);
         pages[pages.length - 1].push({ x: x, top: y, lh: lh, size: b.size, text: t, block: bi });
         if (li === 0 && !anchor && / sealAnchor|^sealAnchor/.test(b.tag)) anchor = { page: pages.length - 1, x: P.margin, top: y };
+        if (li === 0 && !signAnchor && /signAnchor/.test(b.tag)) signAnchor = { page: pages.length - 1, x: x + (t ? measure(t, b.size) : 0), top: y, lh: lh, hasText: !!t };
         y += lh;
       });
       y += b.after;
     });
     if (pages.length > 1 && !pages[pages.length - 1].length) pages.pop();
-    return { pages: pages, anchor: anchor };
+    return { pages: pages, anchor: anchor, signAnchor: signAnchor };
 
     // 表格：欄寬依內容比例分配、填滿可用寬度；儲存格自動換行；合併儲存格；跨頁時重複表頭（有跨列合併的列不會被拆開）
     function table(b, bi) {
@@ -224,16 +225,28 @@ var GWPDF = (function () {
 
   // ---------- 產生 PDF ----------
   /**
-   * doc：公文內容；org：機關設定（公開欄位）；seal：null 或 { png: Uint8Array, w, h, x, y }（毫米）
+   * doc：公文內容；org：機關設定（公開欄位）；seal：null 或 { png: Uint8Array, w, h, x, y }（毫米）；sign：null 或首長簽名章 { png, w, h, x?, y? }（毫米）
    * 回傳 Promise<{ bytes: Uint8Array, pages: number }>
    */
-  function render(doc, org, seal) {
+  // 標楷體約 14MB，每次產生 PDF 都重新解析很慢：同一份字型只解析一次，之後重複使用
+  var FK = { bytes: null, font: null };
+  var cachedFontkit = {
+    create: function (buf, name) {
+      if (FK.bytes !== buf || !FK.font) { FK.font = window.fontkit.create(buf, name); FK.bytes = buf; }
+      return FK.font;
+    }
+  };
+  /** 預先載入元件與字型（打開公文時先做，按預覽就不用等） */
+  function warm() {
+    return Promise.all([loadLibs(), fontReady()]).then(function (r) { if (r[1]) cachedFontkit.create(r[1].bytes); }).catch(function () {});
+  }
+  function render(doc, org, seal, sign) {
     return Promise.all([loadLibs(), fontReady()]).then(function (r) {
       var font = r[1];
       if (!font) throw err('尚未讀取標楷體。請先按「讀取電腦的標楷體」。', 'nofont');
       var L = window.PDFLib, P = GW.PAGE;
       return L.PDFDocument.create().then(function (pdf) {
-        pdf.registerFontkit(window.fontkit);
+        pdf.registerFontkit(cachedFontkit);
         return Promise.all([pdf.embedFont(font.bytes, { subset: true }), pdf.embedFont(L.StandardFonts.TimesRoman)]).then(function (fs) {
           var kaiF = fs[0], tnr = fs[1], cache = {};
           function cw(ch, size) { var k = ch + '|' + size; if (!(k in cache)) cache[k] = kaiF.widthOfTextAtSize(ch, size); return cache[k]; }
@@ -293,6 +306,17 @@ var GWPDF = (function () {
               pages[a.page].drawImage(img, { x: a.x + mm(seal.x), y: P.height - (a.top + mm(seal.y)) - h, width: w, height: h });
             });
           }
+          // 首長簽名章：署名文字右方 2 毫米、與署名行垂直置中（沒有署名文字就從署名位置、上緣對齊）
+          if (sign) {
+            if (!lay.signAnchor) throw err('找不到簽名章位置。', 'anchor');
+            var mm2 = function (v) { return v / 25.4 * 72; };
+            sealP = sealP.then(function () { return pdf.embedPng(sign.png); }).then(function (img) {
+              var a = lay.signAnchor, w = mm2(sign.w), h = mm2(sign.h);
+              var dx = sign.x != null && sign.x !== '' ? mm2(sign.x) : mm2(2);
+              var dy = sign.y != null && sign.y !== '' ? mm2(sign.y) : (a.hasText ? (a.lh - h) / 2 : 0);
+              pages[a.page].drawImage(img, { x: a.x + dx, y: P.height - (a.top + dy) - h, width: w, height: h });
+            });
+          }
           return sealP.then(function () { return pdf.save(); }).then(function (bytes) { return { bytes: bytes, pages: n }; });
         });
       });
@@ -306,6 +330,6 @@ var GWPDF = (function () {
   }
 
   return { loadLibs: loadLibs, fontReady: fontReady, canQuerySystem: canQuerySystem, loadSystemFont: loadSystemFont, loadFontFile: loadFontFile,
-    wrap: wrap, paginate: paginate, render: render, toBase64: toBase64 };
+    wrap: wrap, paginate: paginate, render: render, warm: warm, toBase64: toBase64 };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = GWPDF;

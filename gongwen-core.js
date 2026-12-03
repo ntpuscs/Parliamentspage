@@ -303,7 +303,7 @@ var GW = (function () {
     section('辦法', doc.measures, out);
     out.push(labeled('正本：', list(doc.mainCopies).join('、'), SIZE.info, { before: 14, tag: 'main' }));
     out.push(labeled('副本：', list(doc.ccCopies).join('、'), SIZE.info, { tag: 'cc' }));
-    out.push(P(t(org.signHan), SIZE.sign, { indent: half, before: 30, after: t(org.signHan) ? 0 : SIGN_BLANK, tag: 'sign' })); // 函不蓋印信 // 署名留空＝預留空白由首長親蓋簽字章
+    out.push(signPara(org, org.signHan, half, 30)); // 函不蓋印信；署名留空＝預留空白給首長簽名章
     authNote(org, out);
     return out;
   }
@@ -324,7 +324,7 @@ var GW = (function () {
     s(doc.body).split(/\r?\n/).forEach(function (line) {
       out.push(P(t(line), SIZE.main, { tag: 'body' }));
     });
-    out.push(P(t(org.signLing), SIZE.sign, { indent: PAGE.content * 0.4, before: 40, after: t(org.signLing) ? 0 : SIGN_BLANK, tag: 'sign' }));
+    out.push(signPara(org, org.signLing, PAGE.content * 0.4, 40));
     authNote(org, out);
     return out;
   }
@@ -344,11 +344,22 @@ var GW = (function () {
     out.push(labeled('主旨：', t(doc.subject), SIZE.main, { tag: 'subject' }));
     if (t(doc.basis)) out.push(labeled('依據：', t(doc.basis), SIZE.main, { tag: 'basis' }));
     section('公告事項', doc.notices, out, 0);
-    out.push(P(t(org.signGong), SIZE.sign, { indent: PAGE.content * 0.4, before: 40, after: t(org.signGong) ? 0 : SIGN_BLANK, tag: 'sign' }));
+    out.push(signPara(org, org.signGong, PAGE.content * 0.4, 40));
     authNote(org, out);
     return out;
   }
 
+  /**
+   * 署名段落（簽名章錨點）。有設定首長簽名章（org.signStamp）時，預留足夠高度並與署名同頁，
+   * 正式版會把簽名章疊在署名文字右方（沒有署名文字就從署名位置起）。
+   */
+  var SIGN_MM = { w: 40, h: 16 };
+  function signBox(org) { return { w: Number(org.signW) || SIGN_MM.w, h: Number(org.signH) || SIGN_MM.h }; }
+  function signPara(org, text, indent, before) {
+    var after = t(text) ? 0 : SIGN_BLANK;
+    if (org.signStamp) after = Math.max(after, mmPt(signBox(org).h) + 6 - LINE[SIZE.sign]);
+    return P(t(text), SIZE.sign, { indent: indent, before: before, after: after, reserve: org.signStamp ? after : 0, tag: 'sign signAnchor' });
+  }
   /** 決行註記（例如「依業務分層規定授權秘書處決行」）：署名下方一行，12 點字 */
   function authNote(org, out) {
     if (t(org.authNote)) out.push(P(t(org.authNote), SIZE.info, { indent: PAGE.content * 0.4, tag: 'authNote' }));
@@ -372,7 +383,7 @@ var GW = (function () {
     rocDate: rocDate, bareLawName: bareLawName, quoteLaw: quoteLaw, normArticles: normArticles,
     orderParts: orderParts, orderText: orderText, itemLabel: itemLabel, labelEm: labelEm, zhNum: zhNum,
     flatten: flatten, hasItems: hasItems, list: list, docTitle: docTitle, validate: validate,
-    layout: layout, cleanTable: cleanTable, cleanMerges: cleanMerges, defaultSealPos: defaultSealPos, SEAL_MM: SEAL_MM, PLACEHOLDER: PLACEHOLDER
+    layout: layout, signBox: signBox, cleanTable: cleanTable, cleanMerges: cleanMerges, defaultSealPos: defaultSealPos, SEAL_MM: SEAL_MM, PLACEHOLDER: PLACEHOLDER
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = GW;
