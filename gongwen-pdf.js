@@ -153,35 +153,69 @@ var GWPDF = (function () {
     if (pages.length > 1 && !pages[pages.length - 1].length) pages.pop();
     return { pages: pages, anchor: anchor };
 
-    // 表格：欄寬依內容比例分配、填滿可用寬度；儲存格自動換行；跨頁時重複表頭
+    // 表格：欄寬依內容比例分配、填滿可用寬度；儲存格自動換行；合併儲存格；跨頁時重複表頭（有跨列合併的列不會被拆開）
     function table(b, bi) {
       var lh = b.lineHeight, padX = 4, padY = 3, x0 = P.margin + b.indent, W = cw - b.indent;
-      var ncol = b.rows[0].length, minW = b.size * 2 + padX * 2;
-      var nat = [];
-      for (var j = 0; j < ncol; j++) nat.push(Math.max(minW, Math.min(W * 0.6, b.rows.reduce(function (m, r) { return Math.max(m, measure(r[j], b.size)); }, 0) + padX * 2 + 1)));
-      var sum = nat.reduce(function (a, v) { return a + v; }, 0), ws = nat.map(function (v) { return v * W / sum; });
-      var lay = b.rows.map(function (r, ri) {
-        var cells = r.map(function (txt, j) { return txt ? wrap(txt, function (s) { return measure(s, b.size); }, ws[j] - padX * 2, ws[j] - padX * 2) : ['']; });
-        return { cells: cells, h: Math.max.apply(null, cells.map(function (c) { return c.length; })) * lh + padY * 2, head: ri === 0 };
+      var nr = b.rows.length, nc = b.rows[0].length, minW = b.size * 2 + padX * 2;
+      var span = {}, hidden = {};
+      (b.merges || []).forEach(function (m) {
+        span[m.r + ',' + m.c] = m;
+        for (var i = m.r; i < m.r + m.rs; i++) for (var j = m.c; j < m.c + m.cs; j++) if (i !== m.r || j !== m.c) hidden[i + ',' + j] = 1;
       });
-      function put(row) {
-        var pg = pages[pages.length - 1], x = x0;
-        row.cells.forEach(function (lines, j) {
-          pg.push({ rect: true, x: x, top: y, w: ws[j], h: row.h, head: row.head });
-          lines.forEach(function (t, k) {
-            var tx = row.head ? x + (ws[j] - measure(t, b.size)) / 2 : x + padX;
-            pg.push({ x: tx, top: y + padY + k * lh, lh: lh, size: b.size, text: t, block: bi });
+      var cells = []; // 每個要畫的格子：{ r, c, rs, cs, text }
+      b.rows.forEach(function (row, r) { row.forEach(function (txt, c) {
+        if (hidden[r + ',' + c]) return;
+        var m = span[r + ',' + c] || { rs: 1, cs: 1 };
+        cells.push({ r: r, c: c, rs: m.rs, cs: m.cs, text: txt });
+      }); });
+      var nat = [];
+      for (var j = 0; j < nc; j++) nat.push(minW);
+      cells.forEach(function (k) { if (k.cs === 1) nat[k.c] = Math.max(nat[k.c], Math.min(W * 0.6, measure(k.text, b.size) + padX * 2 + 1)); });
+      var sum = nat.reduce(function (a, v) { return a + v; }, 0), ws = nat.map(function (v) { return v * W / sum; });
+      var xs = [0]; ws.forEach(function (w, i) { xs[i + 1] = xs[i] + w; });
+      var hs = []; for (var r = 0; r < nr; r++) hs.push(lh + padY * 2);
+      cells.forEach(function (k) {
+        var w = xs[k.c + k.cs] - xs[k.c] - padX * 2;
+        k.lines = k.text ? wrap(k.text, function (s) { return measure(s, b.size); }, w, w) : [''];
+        k.need = k.lines.length * lh + padY * 2;
+        if (k.rs === 1) hs[k.r] = Math.max(hs[k.r], k.need);
+      });
+      cells.forEach(function (k) { // 跨列的格子不夠高：補在最後一列
+        if (k.rs === 1) return;
+        var have = 0; for (var i = k.r; i < k.r + k.rs; i++) have += hs[i];
+        if (have < k.need) hs[k.r + k.rs - 1] += k.need - have;
+      });
+      // 分組：被跨列合併綁在一起的列是一組，換頁時不拆開
+      var groups = [], end = -1, g = null;
+      for (r = 0; r < nr; r++) {
+        if (r > end) { g = { from: r, to: r }; groups.push(g); }
+        cells.forEach(function (k) { if (k.r === r) end = Math.max(end, r + k.rs - 1); });
+        end = Math.max(end, r); g.to = end;
+      }
+      groups.forEach(function (gr) { gr.h = 0; for (var i = gr.from; i <= gr.to; i++) gr.h += hs[i]; });
+      var head = groups[0];
+      function put(gr) {
+        var pg = pages[pages.length - 1], ys = {}, acc = 0;
+        for (var i = gr.from; i <= gr.to; i++) { ys[i] = y + acc; acc += hs[i]; }
+        cells.forEach(function (k) {
+          if (k.r < gr.from || k.r > gr.to) return;
+          var x = x0 + xs[k.c], w = xs[k.c + k.cs] - xs[k.c], h = 0, isHead = gr === head;
+          for (var i = k.r; i < k.r + k.rs; i++) h += hs[i];
+          pg.push({ rect: true, x: x, top: ys[k.r], w: w, h: h, head: isHead });
+          var top0 = ys[k.r] + (h - k.lines.length * lh) / 2; // 垂直置中
+          k.lines.forEach(function (t, n) {
+            var tx = isHead || k.cs > 1 ? x + (w - measure(t, b.size)) / 2 : x + padX;
+            pg.push({ x: tx, top: top0 + n * lh, lh: lh, size: b.size, text: t, block: bi });
           });
-          x += ws[j];
         });
-        y += row.h;
+        y += gr.h;
       }
       if (y > top) y += b.before;
-      // 表頭至少要跟第一列資料在同一頁
-      if (y + lay[0].h + (lay[1] ? lay[1].h : 0) > bottom && y > top) newPage();
-      lay.forEach(function (row, ri) {
-        if (y + row.h > bottom && y > top) { newPage(); if (ri > 0) put(lay[0]); }
-        put(row);
+      // 表頭至少要跟第一組資料在同一頁
+      if (y + head.h + (groups[1] ? groups[1].h : 0) > bottom && y > top) newPage();
+      groups.forEach(function (gr, gi) {
+        if (y + gr.h > bottom && y > top) { newPage(); if (gi > 0) put(head); }
+        put(gr);
       });
       y += b.after;
     }

@@ -132,18 +132,49 @@ var GW = (function () {
     return out;
   }
   function hasItems(items) { return flatten(items).length > 0; }
-  /** 表格：rows 為二維陣列，第一列是表頭；全空的列、欄會略過。回傳 null 表示沒有內容 */
+  /**
+   * 表格：rows 為二維陣列，第一列是表頭；merges 為合併儲存格 [{ r, c, rs, cs }]（左上角列、欄與跨幾列、幾欄）。
+   * 被合併蓋住的格子內容不印；全空的列、欄會略過（合併範圍跟著調整）。回傳 null 表示沒有內容。
+   */
+  function cleanMerges(merges, nr, nc) {
+    var used = {}, out = [];
+    (Array.isArray(merges) ? merges : []).slice(0, 200).forEach(function (m) {
+      var r = Math.floor(+(m && m.r)), c = Math.floor(+(m && m.c)), rs = Math.floor(+(m && m.rs)) || 1, cs = Math.floor(+(m && m.cs)) || 1;
+      if (!(r >= 0 && c >= 0 && r < nr && c < nc)) return;
+      rs = Math.max(1, Math.min(rs, nr - r)); cs = Math.max(1, Math.min(cs, nc - c));
+      if (rs === 1 && cs === 1) return;
+      for (var i = r; i < r + rs; i++) for (var j = c; j < c + cs; j++) if (used[i + ',' + j]) return;
+      for (i = r; i < r + rs; i++) for (j = c; j < c + cs; j++) used[i + ',' + j] = 1;
+      out.push({ r: r, c: c, rs: rs, cs: cs });
+    });
+    return out;
+  }
   function cleanTable(tb) {
     var rows = (tb && Array.isArray(tb.rows) ? tb.rows : []).map(function (r) { return (Array.isArray(r) ? r : []).map(function (x) { return t(x); }); });
     var cols = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
-    rows = rows.map(function (r) { while (r.length < cols) r.push(''); return r; }).filter(function (r) { return r.some(Boolean); });
-    var keep = []; for (var j = 0; j < cols; j++) if (rows.some(function (r) { return r[j]; })) keep.push(j);
-    rows = rows.map(function (r) { return keep.map(function (j) { return r[j]; }); });
-    return rows.length && keep.length ? { rows: rows } : null;
+    rows.forEach(function (r) { while (r.length < cols) r.push(''); });
+    var merges = cleanMerges(tb && tb.merges, rows.length, cols);
+    merges.forEach(function (m) { // 被蓋住的格子清空
+      for (var i = m.r; i < m.r + m.rs; i++) for (var j = m.c; j < m.c + m.cs; j++) if (i !== m.r || j !== m.c) rows[i][j] = '';
+    });
+    var keepR = [], keepC = [], i, j;
+    for (i = 0; i < rows.length; i++) if (rows[i].some(Boolean)) keepR.push(i);
+    for (j = 0; j < cols; j++) if (rows.some(function (r) { return r[j]; })) keepC.push(j);
+    if (!keepR.length || !keepC.length) return null;
+    var out = keepR.map(function (r) { return keepC.map(function (c) { return rows[r][c]; }); });
+    var mOut = [];
+    merges.forEach(function (m) {
+      var r = keepR.indexOf(m.r), c = keepC.indexOf(m.c);
+      var rs = keepR.filter(function (x) { return x >= m.r && x < m.r + m.rs; }).length, cs = keepC.filter(function (x) { return x >= m.c && x < m.c + m.cs; }).length;
+      if (r > -1 && c > -1 && (rs > 1 || cs > 1)) mOut.push({ r: r, c: c, rs: rs, cs: cs });
+    });
+    var res = { rows: out };
+    if (mOut.length) res.merges = mOut;
+    return res;
   }
   /** 表格區塊：indent＝表格左緣（點），12 點字，第一列為表頭（換頁時重複） */
   function tableBlock(tb, indent) {
-    return { type: 'table', rows: tb.rows, size: SIZE.info, lineHeight: LINE[12], first: indent, indent: indent, before: 4, after: 8, tag: 'table', text: '' };
+    return { type: 'table', rows: tb.rows, merges: tb.merges || [], size: SIZE.info, lineHeight: LINE[12], first: indent, indent: indent, before: 4, after: 8, tag: 'table', text: '' };
   }
 
   function list(a) { return (a || []).map(t).filter(Boolean); }
@@ -341,7 +372,7 @@ var GW = (function () {
     rocDate: rocDate, bareLawName: bareLawName, quoteLaw: quoteLaw, normArticles: normArticles,
     orderParts: orderParts, orderText: orderText, itemLabel: itemLabel, labelEm: labelEm, zhNum: zhNum,
     flatten: flatten, hasItems: hasItems, list: list, docTitle: docTitle, validate: validate,
-    layout: layout, cleanTable: cleanTable, defaultSealPos: defaultSealPos, SEAL_MM: SEAL_MM, PLACEHOLDER: PLACEHOLDER
+    layout: layout, cleanTable: cleanTable, cleanMerges: cleanMerges, defaultSealPos: defaultSealPos, SEAL_MM: SEAL_MM, PLACEHOLDER: PLACEHOLDER
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = GW;

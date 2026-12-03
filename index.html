@@ -443,6 +443,7 @@ dialog.cf::backdrop{background:rgba(29,34,48,.55)}
 .gwtb{margin:2px 0 6px;display:flex;flex-direction:column;gap:8px}
 .gwtbw{overflow-x:auto}.gwtb table{border-collapse:collapse;min-width:100%}
 .gwtb td{border:1px solid var(--line,#999);padding:0}.gwtb td .in{border:0;border-radius:0;min-width:7em;width:100%;padding:8px 10px}
+.gwtb td.on{outline:3px solid var(--ink);outline-offset:-3px}.gwtb td{vertical-align:middle}
 .gwtb td .in.hd{background:var(--paper2,#EEE);font-weight:600;text-align:center}
 .gwrej{display:flex;flex-direction:column;gap:10px;padding:16px;border:2px solid var(--ink);border-radius:4px}
 .gwed{display:flex;flex-direction:column;gap:26px;padding-top:28px;max-width:820px}
@@ -3286,20 +3287,54 @@ function gwTree(key) {
 }
 // 分項內的表格：第一列是表頭；印在該項文字下方，跨頁時重複表頭
 function gwTableEd(tb, path, name) {
-  const rows = tb.rows, nc = rows[0].length;
-  return '<div class="gwtb"><div class="gwtbw"><table><tbody>' + rows.map((r, ri) => '<tr>' + r.map((v, ci) =>
-    '<td><input class="in' + (ri ? '' : ' hd') + '" data-cell="' + path + '|' + ri + '|' + ci + '" value="' + esc(v) + '" aria-label="' + esc(name) + ' 表格 ' + (ri ? '第 ' + ri + ' 列' : '表頭') + ' 第 ' + (ci + 1) + ' 欄"' + (ri ? '' : ' placeholder="表頭"') + '></td>').join('') + '</tr>').join('') +
+  const rows = tb.rows, nc = rows[0].length, ms = tb.merges || [], span = {}, hid = {};
+  ms.forEach((m) => { span[m.r + ',' + m.c] = m; for (let i = m.r; i < m.r + m.rs; i++) for (let j = m.c; j < m.c + m.cs; j++) if (i !== m.r || j !== m.c) hid[i + ',' + j] = 1; });
+  const f = GWS.tbF && GWS.tbF.path === path ? GWS.tbF : null;
+  return '<div class="gwtb"><div class="gwtbw"><table><tbody>' + rows.map((r, ri) => '<tr>' + r.map((v, ci) => {
+    if (hid[ri + ',' + ci]) return '';
+    const m = span[ri + ',' + ci], on = f && f.r === ri && f.c === ci;
+    return '<td' + (m ? ' rowspan="' + m.rs + '" colspan="' + m.cs + '"' : '') + (on ? ' class="on"' : '') + '><input class="in' + (ri ? '' : ' hd') + '" data-cell="' + path + '|' + ri + '|' + ci + '" value="' + esc(v) + '" aria-label="' + esc(name) + ' 表格 ' + (ri ? '第 ' + ri + ' 列' : '表頭') + ' 第 ' + (ci + 1) + ' 欄' + (m ? '（已合併）' : '') + '"' + (ri ? '' : ' placeholder="表頭"') + '></td>';
+  }).join('') + '</tr>').join('') +
     '</tbody></table></div><div class="gwbt">' +
     '<button type="button" data-act="tr+" data-path="' + path + '">＋列</button>' +
     '<button type="button" data-act="tr-" data-path="' + path + '"' + (rows.length > 2 ? '' : ' disabled') + '>－列</button>' +
     '<button type="button" data-act="tc+" data-path="' + path + '"' + (nc < 8 ? '' : ' disabled') + '>＋欄</button>' +
     '<button type="button" data-act="tc-" data-path="' + path + '"' + (nc > 1 ? '' : ' disabled') + '>－欄</button>' +
+    '<button type="button" data-act="mR" data-path="' + path + '">與右格合併</button>' +
+    '<button type="button" data-act="mD" data-path="' + path + '">與下格合併</button>' +
+    '<button type="button" data-act="mX" data-path="' + path + '">取消合併</button>' +
     '<button type="button" data-act="tdel" data-path="' + path + '">刪除表格</button></div>' +
-    '<div class="sub">第一列是表頭（灰底、置中）；最多 8 欄。空白的列、欄不會印出。</div></div>';
+    '<div class="sub" aria-live="polite" data-tbhint="' + path + '">' + (GWS.tbMsg && GWS.tbMsg.path === path ? esc(GWS.tbMsg.text) : '合併：先點一下要合併的格子，再按「與右格合併」或「與下格合併」。第一列是表頭（灰底、置中）；最多 8 欄；空白的列、欄不會印出。') + '</div></div>';
+}
+// 記住最後點到的格子（合併用）
+document.addEventListener('focusin', (e) => {
+  const el = e.target.closest && e.target.closest('input[data-cell]'); if (!el) return;
+  const p = el.dataset.cell.split('|'); GWS.tbF = { path: p[0], r: +p[1], c: +p[2] };
+  el.closest('table').querySelectorAll('td.on').forEach((td) => td.classList.remove('on')); el.parentNode.classList.add('on');
+});
+// 合併儲存格：dir＝'R' 向右、'D' 向下、'X' 取消；回傳要聚焦的格子或錯誤訊息
+function gwMerge(tb, f, dir) {
+  const nr = tb.rows.length, nc = tb.rows[0].length, ms = (tb.merges || []).slice();
+  const at = ms.findIndex((m) => m.r === f.r && m.c === f.c);
+  const inside = ms.find((m) => f.r >= m.r && f.r < m.r + m.rs && f.c >= m.c && f.c < m.c + m.cs && (m.r !== f.r || m.c !== f.c));
+  if (inside) return '這一格已被合併，請點合併後的那一格。';
+  if (dir === 'X') { if (at < 0) return '這一格沒有合併。'; ms.splice(at, 1); tb.merges = ms; return ''; }
+  const m = at > -1 ? Object.assign({}, ms[at]) : { r: f.r, c: f.c, rs: 1, cs: 1 };
+  if (dir === 'R') { if (m.c + m.cs >= nc) return '右邊沒有格子可以合併。'; m.cs++; }
+  else { if (m.r + m.rs >= nr) return '下面沒有格子可以合併。'; m.rs++; }
+  const others = ms.filter((x, i) => i !== at);
+  const next = GW.cleanMerges(others.concat([m]), nr, nc);
+  if (next.length < others.length + 1) return '旁邊的格子已經合併過，請先取消那一組合併。';
+  // 被蓋住的格子有字：併到左上角那一格
+  const extra = [];
+  for (let i = m.r; i < m.r + m.rs; i++) for (let j = m.c; j < m.c + m.cs; j++) if ((i !== m.r || j !== m.c) && String(tb.rows[i][j]).trim()) { extra.push(tb.rows[i][j]); tb.rows[i][j] = ''; }
+  if (extra.length) tb.rows[m.r][m.c] = [tb.rows[m.r][m.c]].concat(extra).filter((x) => String(x).trim()).join('　');
+  tb.merges = next; return '';
 }
 document.querySelectorAll('[data-tree]').forEach((box) => box.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]'); if (!b || gwLocked()) return;
   const key = box.dataset.tree, act = b.dataset.act, path = b.dataset.path;
+  if (!/^m[RDX]$/.test(act)) GWS.tbMsg = null;
   let focus = null;
   if (act === 'add') { gwC()[key].push({ text: '', children: [] }); focus = String(gwC()[key].length - 1); }
   else {
@@ -3311,9 +3346,18 @@ document.querySelectorAll('[data-tree]').forEach((box) => box.addEventListener('
     const nd = arr[i];
     if (act === 'tbl') { nd.table = { rows: [['', ''], ['', '']] }; focus = path + '|0|0'; }
     if (act === 'tr+') { nd.table.rows.push(nd.table.rows[0].map(() => '')); focus = path + '|' + (nd.table.rows.length - 1) + '|0'; }
-    if (act === 'tr-' && nd.table.rows.length > 2) nd.table.rows.pop();
+    if (act === 'tr-' && nd.table.rows.length > 2) { nd.table.rows.pop(); nd.table.merges = GW.cleanMerges(nd.table.merges, nd.table.rows.length, nd.table.rows[0].length); }
+    if (act === 'mR' || act === 'mD' || act === 'mX') {
+      const f = GWS.tbF && GWS.tbF.path === path ? GWS.tbF : null;
+      const msg = f ? gwMerge(nd.table, f, act[1]) : '請先點一下表格裡要合併的格子。';
+      GWS.tbMsg = msg ? { path: path, text: msg } : null;
+      if (f) focus = path + '|' + f.r + '|' + f.c;
+      gwTree(key); if (!msg) gwDirty();
+      const t = focus && box.querySelector('input[data-cell="' + focus + '"]'); if (t) t.focus();
+      return;
+    }
     if (act === 'tc+' && nd.table.rows[0].length < 8) { nd.table.rows.forEach((r) => r.push('')); focus = path + '|0|' + (nd.table.rows[0].length - 1); }
-    if (act === 'tc-' && nd.table.rows[0].length > 1) nd.table.rows.forEach((r) => r.pop());
+    if (act === 'tc-' && nd.table.rows[0].length > 1) { nd.table.rows.forEach((r) => r.pop()); nd.table.merges = GW.cleanMerges(nd.table.merges, nd.table.rows.length, nd.table.rows[0].length); }
     if (act === 'tdel') {
       if (nd.table.rows.some((r) => r.some((x) => String(x).trim())) && !window.confirm('刪除這個表格？')) return;
       delete nd.table;
