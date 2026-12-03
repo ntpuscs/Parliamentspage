@@ -132,6 +132,7 @@ var GWPDF = (function () {
         pages[0].push({ x: P.margin + b.first, top: hy, lh: b.lineHeight, size: b.size, text: b.text, block: bi });
         hy += b.lineHeight; return;
       }
+      if (b.type === 'table') { table(b, bi); return; }
       var lh = b.lineHeight, wOf = function (s) { return measure(s, b.size); };
       var lines = b.text ? wrap(b.text, wOf, cw - b.first, cw - b.indent) : [''];
       if (y > top) y += b.before;
@@ -151,6 +152,39 @@ var GWPDF = (function () {
     });
     if (pages.length > 1 && !pages[pages.length - 1].length) pages.pop();
     return { pages: pages, anchor: anchor };
+
+    // 表格：欄寬依內容比例分配、填滿可用寬度；儲存格自動換行；跨頁時重複表頭
+    function table(b, bi) {
+      var lh = b.lineHeight, padX = 4, padY = 3, x0 = P.margin + b.indent, W = cw - b.indent;
+      var ncol = b.rows[0].length, minW = b.size * 2 + padX * 2;
+      var nat = [];
+      for (var j = 0; j < ncol; j++) nat.push(Math.max(minW, Math.min(W * 0.6, b.rows.reduce(function (m, r) { return Math.max(m, measure(r[j], b.size)); }, 0) + padX * 2 + 1)));
+      var sum = nat.reduce(function (a, v) { return a + v; }, 0), ws = nat.map(function (v) { return v * W / sum; });
+      var lay = b.rows.map(function (r, ri) {
+        var cells = r.map(function (txt, j) { return txt ? wrap(txt, function (s) { return measure(s, b.size); }, ws[j] - padX * 2, ws[j] - padX * 2) : ['']; });
+        return { cells: cells, h: Math.max.apply(null, cells.map(function (c) { return c.length; })) * lh + padY * 2, head: ri === 0 };
+      });
+      function put(row) {
+        var pg = pages[pages.length - 1], x = x0;
+        row.cells.forEach(function (lines, j) {
+          pg.push({ rect: true, x: x, top: y, w: ws[j], h: row.h, head: row.head });
+          lines.forEach(function (t, k) {
+            var tx = row.head ? x + (ws[j] - measure(t, b.size)) / 2 : x + padX;
+            pg.push({ x: tx, top: y + padY + k * lh, lh: lh, size: b.size, text: t, block: bi });
+          });
+          x += ws[j];
+        });
+        y += row.h;
+      }
+      if (y > top) y += b.before;
+      // 表頭至少要跟第一列資料在同一頁
+      if (y + lay[0].h + (lay[1] ? lay[1].h : 0) > bottom && y > top) newPage();
+      lay.forEach(function (row, ri) {
+        if (y + row.h > bottom && y > top) { newPage(); if (ri > 0) put(lay[0]); }
+        put(row);
+      });
+      y += b.after;
+    }
   }
   function runs(text) { return String(text).match(/[\x20-\x7E]+|[^\x20-\x7E]+/g) || []; }
 
@@ -201,7 +235,14 @@ var GWPDF = (function () {
           var lay = paginate(GW.layout(doc, org), measure), n = lay.pages.length;
           var pages = lay.pages.map(function (lines, pi) {
             var page = pdf.addPage([P.width, P.height]);
-            lines.forEach(function (ln) { draw(page, ln.text, ln.x, ln.top + (ln.lh - ln.size) / 2 + ln.size * 0.86, ln.size); });
+            lines.forEach(function (ln) {
+              if (ln.rect) {
+                if (ln.head) page.drawRectangle({ x: ln.x, y: P.height - ln.top - ln.h, width: ln.w, height: ln.h, color: L.rgb(0.93, 0.93, 0.93) });
+                page.drawRectangle({ x: ln.x, y: P.height - ln.top - ln.h, width: ln.w, height: ln.h, borderColor: L.rgb(0, 0, 0), borderWidth: 0.6 });
+                return;
+              }
+              draw(page, ln.text, ln.x, ln.top + (ln.lh - ln.size) / 2 + ln.size * 0.86, ln.size);
+            });
             gutter(page);
             var foot = '第 ' + (pi + 1) + ' 頁，共 ' + n + ' 頁';
             draw(page, foot, (P.width - measure(foot, 10)) / 2, P.height - P.margin / 2, 10);

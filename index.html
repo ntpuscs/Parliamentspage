@@ -440,6 +440,10 @@ dialog.cf::backdrop{background:rgba(29,34,48,.55)}
 .gwst{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--grbg);color:var(--grfg);white-space:nowrap}
 .gwst.sealed{background:var(--infobg);color:var(--infofg)}
 .gwst.wait{background:var(--warnbg,#FFF4E5);color:var(--warn,#8A4B00)}
+.gwtb{margin:2px 0 6px;display:flex;flex-direction:column;gap:8px}
+.gwtbw{overflow-x:auto}.gwtb table{border-collapse:collapse;min-width:100%}
+.gwtb td{border:1px solid var(--line,#999);padding:0}.gwtb td .in{border:0;border-radius:0;min-width:7em;width:100%;padding:8px 10px}
+.gwtb td .in.hd{background:var(--paper2,#EEE);font-weight:600;text-align:center}
 .gwrej{display:flex;flex-direction:column;gap:10px;padding:16px;border:2px solid var(--ink);border-radius:4px}
 .gwed{display:flex;flex-direction:column;gap:26px;padding-top:28px;max-width:820px}
 .gwed fieldset{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:26px}
@@ -922,7 +926,7 @@ header{padding-top:40px}
       <span class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/></svg></span>
       <span><span class="k">學生會・學生法院・秘書處</span><h2>索資回覆</h2><p>查看議員向貴單位索取的資料，線上回覆內容與附件，系統會寄給索資議員。</p></span>
       <span class="go">前往回覆<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-    <a class="card" href="#docs" data-roles="學生會,秘書處">
+    <a class="card" href="#docs" data-roles="學生會,秘書處,選委會">
       <span class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 11h7M9 14.5h7M9 18h4"/></svg></span>
       <span><span class="k">學生會・議會秘書處</span><h2>公文生成</h2><p>製作函與令，儲存草稿、預覽並下載 A4 PDF；令文依欄位自動產生。</p></span>
       <span class="go">製作公文<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
@@ -3251,6 +3255,7 @@ $('viewDoc').addEventListener('input', (e) => {
   if (el.dataset.k) { c[el.dataset.k] = el.value; gwMisc(); gwDirty(); }
   else if (el.dataset.list) { c[el.dataset.list] = el.value.split('\n').map((x) => x.trim()).filter(Boolean); gwMisc(); gwDirty(); }
   else if (el.dataset.o) { c.order[el.dataset.o] = el.value; gwOrderChanged(); gwDirty(); }
+  else if (el.dataset.cell) { const p = el.dataset.cell.split('|'); gwNode(el.closest('[data-tree]').dataset.tree, p[0]).table.rows[+p[1]][+p[2]] = el.value; gwDirty(); }
   else if (el.dataset.path) { gwNode(el.closest('[data-tree]').dataset.tree, el.dataset.path).text = el.value; gwDirty(); }
   else if (el.id === 'gwBody') { gwBodyInput(); gwDirty(); }
 });
@@ -3272,10 +3277,25 @@ function gwTree(key) {
       '<div class="gwbt"><button type="button" data-act="up" data-path="' + path + '" aria-label="上移 ' + label + '"' + (i ? '' : ' disabled') + '>上移</button>' +
       '<button type="button" data-act="down" data-path="' + path + '" aria-label="下移 ' + label + '"' + (i < n - 1 ? '' : ' disabled') + '>下移</button>' +
       (lv + 1 < GW.MAX_DEPTH ? '<button type="button" data-act="sub" data-path="' + path + '" aria-label="在 ' + label + ' 下新增子項">＋子項</button>' : '') +
+      (it.table ? '' : '<button type="button" data-act="tbl" data-path="' + path + '" aria-label="在 ' + label + ' 插入表格">＋表格</button>') +
       '<button type="button" data-act="del" data-path="' + path + '" aria-label="刪除 ' + label + '">刪除</button></div></div>' +
+      (it.table ? gwTableEd(it.table, path, name + ' ' + label) : '') +
       render(it.children || [], lv + 1, path) + '</div>';
   }).join('');
   box.innerHTML = render(gwC()[key], 0, '') + '<button type="button" class="addbtn" data-act="add">＋ 新增' + name + '項目</button>';
+}
+// 分項內的表格：第一列是表頭；印在該項文字下方，跨頁時重複表頭
+function gwTableEd(tb, path, name) {
+  const rows = tb.rows, nc = rows[0].length;
+  return '<div class="gwtb"><div class="gwtbw"><table><tbody>' + rows.map((r, ri) => '<tr>' + r.map((v, ci) =>
+    '<td><input class="in' + (ri ? '' : ' hd') + '" data-cell="' + path + '|' + ri + '|' + ci + '" value="' + esc(v) + '" aria-label="' + esc(name) + ' 表格 ' + (ri ? '第 ' + ri + ' 列' : '表頭') + ' 第 ' + (ci + 1) + ' 欄"' + (ri ? '' : ' placeholder="表頭"') + '></td>').join('') + '</tr>').join('') +
+    '</tbody></table></div><div class="gwbt">' +
+    '<button type="button" data-act="tr+" data-path="' + path + '">＋列</button>' +
+    '<button type="button" data-act="tr-" data-path="' + path + '"' + (rows.length > 2 ? '' : ' disabled') + '>－列</button>' +
+    '<button type="button" data-act="tc+" data-path="' + path + '"' + (nc < 8 ? '' : ' disabled') + '>＋欄</button>' +
+    '<button type="button" data-act="tc-" data-path="' + path + '"' + (nc > 1 ? '' : ' disabled') + '>－欄</button>' +
+    '<button type="button" data-act="tdel" data-path="' + path + '">刪除表格</button></div>' +
+    '<div class="sub">第一列是表頭（灰底、置中）；最多 8 欄。空白的列、欄不會印出。</div></div>';
 }
 document.querySelectorAll('[data-tree]').forEach((box) => box.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act]'); if (!b || gwLocked()) return;
@@ -3288,6 +3308,16 @@ document.querySelectorAll('[data-tree]').forEach((box) => box.addEventListener('
     if (act === 'up' && i > 0) { arr.splice(i - 1, 0, arr.splice(i, 1)[0]); focus = at(i - 1); }
     if (act === 'down' && i < arr.length - 1) { arr.splice(i + 1, 0, arr.splice(i, 1)[0]); focus = at(i + 1); }
     if (act === 'sub') { const n = arr[i]; n.children = n.children || []; n.children.push({ text: '', children: [] }); focus = path + '.' + (n.children.length - 1); }
+    const nd = arr[i];
+    if (act === 'tbl') { nd.table = { rows: [['', ''], ['', '']] }; focus = path + '|0|0'; }
+    if (act === 'tr+') { nd.table.rows.push(nd.table.rows[0].map(() => '')); focus = path + '|' + (nd.table.rows.length - 1) + '|0'; }
+    if (act === 'tr-' && nd.table.rows.length > 2) nd.table.rows.pop();
+    if (act === 'tc+' && nd.table.rows[0].length < 8) { nd.table.rows.forEach((r) => r.push('')); focus = path + '|0|' + (nd.table.rows[0].length - 1); }
+    if (act === 'tc-' && nd.table.rows[0].length > 1) nd.table.rows.forEach((r) => r.pop());
+    if (act === 'tdel') {
+      if (nd.table.rows.some((r) => r.some((x) => String(x).trim())) && !window.confirm('刪除這個表格？')) return;
+      delete nd.table;
+    }
     if (act === 'del') {
       const n = arr[i], hasText = (x) => (x.text || '').trim() || (x.children || []).some(hasText);
       if (hasText(n) && !window.confirm('刪除這一項' + ((n.children || []).length ? '及其子項' : '') + '？')) return;
@@ -3295,7 +3325,7 @@ document.querySelectorAll('[data-tree]').forEach((box) => box.addEventListener('
     }
   }
   gwTree(key); gwDirty();
-  const t = focus != null && box.querySelector('textarea[data-path="' + focus + '"]');
+  const t = focus != null && box.querySelector('textarea[data-path="' + focus + '"], input[data-cell="' + focus + '"]');
   if (t) t.focus(); else if (act === 'del') box.querySelector('[data-act="add"]').focus();
 }));
 

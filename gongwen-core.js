@@ -123,14 +123,28 @@ var GW = (function () {
     (items || []).forEach(function (it) {
       var text = t(it && it.text), kids = (it && it.children) || [];
       var hasKids = kids.some(function hasText(k) { return t(k && k.text) || (k && k.children || []).some(hasText); });
-      if (!text && !hasKids) return;
+      var tb = cleanTable(it && it.table);
+      if (!text && !hasKids && !tb) return;
       n++;
-      out.push({ level: level, label: itemLabel(level, n), text: text });
+      out.push({ level: level, label: itemLabel(level, n), text: text, table: tb });
       if (level + 1 < MAX_DEPTH) flatten(kids, level + 1, out);
     });
     return out;
   }
   function hasItems(items) { return flatten(items).length > 0; }
+  /** 表格：rows 為二維陣列，第一列是表頭；全空的列、欄會略過。回傳 null 表示沒有內容 */
+  function cleanTable(tb) {
+    var rows = (tb && Array.isArray(tb.rows) ? tb.rows : []).map(function (r) { return (Array.isArray(r) ? r : []).map(function (x) { return t(x); }); });
+    var cols = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
+    rows = rows.map(function (r) { while (r.length < cols) r.push(''); return r; }).filter(function (r) { return r.some(Boolean); });
+    var keep = []; for (var j = 0; j < cols; j++) if (rows.some(function (r) { return r[j]; })) keep.push(j);
+    rows = rows.map(function (r) { return keep.map(function (j) { return r[j]; }); });
+    return rows.length && keep.length ? { rows: rows } : null;
+  }
+  /** 表格區塊：indent＝表格左緣（點），12 點字，第一列為表頭（換頁時重複） */
+  function tableBlock(tb, indent) {
+    return { type: 'table', rows: tb.rows, size: SIZE.info, lineHeight: LINE[12], first: indent, indent: indent, before: 4, after: 8, tag: 'table', text: '' };
+  }
 
   function list(a) { return (a || []).map(t).filter(Boolean); }
 
@@ -216,7 +230,11 @@ var GW = (function () {
   function section(name, items, out, firstIndent) {
     var flat = flatten(items), size = SIZE.main;
     if (!flat.length) return;
-    if (flat.length === 1) { out.push(labeled(name + '：', flat[0].text, size, { tag: 'section' })); return; }
+    if (flat.length === 1 && !flat[0].level) {
+      out.push(labeled(name + '：', flat[0].text, size, { tag: 'section' }));
+      if (flat[0].table) out.push(tableBlock(flat[0].table, labelEm(name + '：') * size));
+      return;
+    }
     out.push(P(name + '：', size, { keepNext: true, tag: 'section' }));
     var starts = [(firstIndent != null ? firstIndent : ITEM_FIRST_INDENT) * size];
     flat.forEach(function (it) {
@@ -226,6 +244,7 @@ var GW = (function () {
       starts[it.level + 1] = textStart; // 下一層標號對齊本層正文
       starts.length = it.level + 2;
       out.push(P(it.label + it.text, size, { first: start, indent: textStart, tag: 'item' }));
+      if (it.table) out.push(tableBlock(it.table, textStart));
     });
   }
 
@@ -322,7 +341,7 @@ var GW = (function () {
     rocDate: rocDate, bareLawName: bareLawName, quoteLaw: quoteLaw, normArticles: normArticles,
     orderParts: orderParts, orderText: orderText, itemLabel: itemLabel, labelEm: labelEm, zhNum: zhNum,
     flatten: flatten, hasItems: hasItems, list: list, docTitle: docTitle, validate: validate,
-    layout: layout, defaultSealPos: defaultSealPos, SEAL_MM: SEAL_MM, PLACEHOLDER: PLACEHOLDER
+    layout: layout, cleanTable: cleanTable, defaultSealPos: defaultSealPos, SEAL_MM: SEAL_MM, PLACEHOLDER: PLACEHOLDER
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = GW;
