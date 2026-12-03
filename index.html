@@ -3072,9 +3072,12 @@ function gwSaveFile(bytes, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(gwBlob(bytes)); a.download = name || '公文.pdf';
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
+/** 下載檔名：有發文字號就用字號（例如「峽議授秘字第1150001號.pdf」），沒有才用文別＋標題＋草稿編號 */
 function gwFileName(tail) {
-  const c = GWS.cur;
-  return (c.content.kind || '函') + '_' + String(GW.docTitle(c.content)).replace(/[\\/:*?"<>|｜]/g, '_').slice(0, 40) + '_' + c.id + '_v' + c.rev + tail + '.pdf';
+  const c = GWS.cur, safe = (x) => String(x).replace(/[\\/:*?"<>|｜\u0000-\u001f]/g, '_').trim();
+  const no = safe(c.content.docNo || '');
+  if (no && /[0-9０-９]/.test(no) && !/第\s*號$/.test(no) && !GW.PLACEHOLDER.test(no)) return no.slice(0, 80) + tail + '.pdf'; // 還沒填號碼（例如只有字軌）就不用
+  return (c.content.kind || '函') + '_' + safe(GW.docTitle(c.content)).slice(0, 40) + '_' + c.id + '_v' + c.rev + tail + '.pdf';
 }
 /** 手機、平板一律不提供公文生成（沒有標楷體） */
 function gwIsMobile() {
@@ -3493,8 +3496,8 @@ $('gwPvSeal').addEventListener('click', async () => {
       out = await gwPost({ type: 'docSealCommit', id: GWS.cur.id, rev: rev, requestId: GWS.sealReq.key, pdf: GWPDF.toBase64(bytes) });
     }
     $('gwPv').close();
-    if (bytes && !out.repeated) gwSaveFile(bytes, gwFileName('（用印 ' + out.sealId + '）'));
-    else { const o = await gwPost({ type: 'docSealPdf', sealId: out.sealId }); gwSaveFile(o.pdf, o.name); }
+    if (bytes && !out.repeated) gwSaveFile(bytes, gwFileName(''));
+    else { const o = await gwPost({ type: 'docSealPdf', sealId: out.sealId }); gwSaveFile(o.pdf, gwFileName('')); }
     GWS.sealReq = null;
     await gwOpenDoc(GWS.cur.id);
     $('gwErr').innerHTML = '<div class="gwinfo">已用印（' + esc(out.sealId) + '），用印 PDF 已下載並留存。' + (out.repeated ? '（這次操作先前已完成，未重複用印。）' : '') + '</div>';
@@ -3511,7 +3514,7 @@ $('gwBar').addEventListener('click', (e) => {
   if (act === 'reject') { $('gwRejBox').hidden = false; $('gwRejWhy').focus(); }
   if (act === 'download') gwRun(b, '產生中…', async () => { const o = await gwPdf('download'); gwSaveFile(o.bytes, o.name); });
   if (act === 'seal') gwRun(b, '產生中…', async () => gwPreview(await gwPdf('preview'), 'seal'));
-  if (act === 'sealpdf') gwRun(b, '下載中…', async () => { const o = await gwPost({ type: 'docSealPdf', sealId: GWS.cur.sealId }); gwSaveFile(o.pdf, o.name); });
+  if (act === 'sealpdf') gwRun(b, '下載中…', async () => { const o = await gwPost({ type: 'docSealPdf', sealId: GWS.cur.sealId }); gwSaveFile(o.pdf, gwFileName('')); });
   if (act === 'copy') gwRun(b, '建立中…', async () => { const o = await gwPost({ type: 'docCopy', id: GWS.cur.id, createKey: gwNewId() }); go('doc/' + o.id); });
 });
 $('gwRejNo').addEventListener('click', () => { $('gwRejBox').hidden = true; });
@@ -3525,7 +3528,7 @@ $('gwRejGo').addEventListener('click', () => {
 });
 $('gwSealList').addEventListener('click', (e) => {
   const b = e.target.closest('[data-sealpdf]'); if (!b) return;
-  gwRun(null, '', async () => { const o = await gwPost({ type: 'docSealPdf', sealId: b.dataset.sealpdf }); gwSaveFile(o.pdf, o.name); });
+  gwRun(null, '', async () => { const o = await gwPost({ type: 'docSealPdf', sealId: b.dataset.sealpdf }); gwSaveFile(o.pdf, gwFileName('')); });
 });
 window.addEventListener('beforeunload', (e) => { if (GWS.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
