@@ -1003,17 +1003,17 @@ header{padding-top:40px}
       <span><span class="k">議員・各機關</span><h2>提案</h2><p>填寫案由與說明、上傳附件，登錄後送交程序委員會審查。</p></span>
       <span class="go">提出議案<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
     </a>
-    <a class="card" href="#suggest" data-roles="學生議員,秘書處">
+    <a class="card" href="#suggest" data-roles="學生議員">
       <span class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></span>
       <span><span class="k">委員會委員</span><h2>建議事項</h2><p>向委員會所監督的部門提出建議，經委員會表決後編成建議報告。</p></span>
       <span class="go">提出建議<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
     </a>
-    <a class="card" href="#request" data-roles="學生議員,秘書處">
+    <a class="card" href="#request" data-roles="學生議員">
       <span class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span>
       <span><span class="k">議員</span><h2>議員索資</h2><p>向各機關調閱資料，指定至少 7 天的回覆期限。</p></span>
       <span class="go">提出索資<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
     </a>
-    <a class="card" href="#invite" data-roles="學生議員,秘書處">
+    <a class="card" href="#invite" data-roles="學生議員">
       <span class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 4.5a3.2 3.2 0 0 1 0 6.4M18 14.4c1.8.9 3 2.9 3 5.6"/></svg></span>
       <span><span class="k">議員</span><h2>邀請列席備詢</h2><p>邀請學生會或學生法院人員到議會會議列席、接受詢答。</p></span>
       <span class="go">發出邀請<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
@@ -2309,7 +2309,8 @@ const setTok = (t, n) => { try {
 const isMember = () => !!getTok();
 const FULL_ROLES = ['學生議員', '秘書處'];
 const REPLY_ROLES = ['學生會', '學生法院', '秘書處', '選委會'];
-const PAGE_ROLES = { suggest: FULL_ROLES, request: FULL_ROLES, invite: FULL_ROLES, reply: REPLY_ROLES, docs: ['學生會', '秘書處', '選委會'] };
+const CL_ROLES = ['學生議員']; // 建議事項、索資、邀請列席備詢只限議員
+const PAGE_ROLES = { suggest: CL_ROLES, request: CL_ROLES, invite: CL_ROLES, reply: REPLY_ROLES, docs: ['學生會', '秘書處', '選委會'] };
 const getRole = () => { try { return localStorage.getItem('memberRole') || ''; } catch (e) { return ''; } };
 const getUnits = () => { try { return JSON.parse(localStorage.getItem('memberUnits') || '[]'); } catch (e) { return []; } };
 const isFull = () => FULL_ROLES.indexOf(getRole()) !== -1;
