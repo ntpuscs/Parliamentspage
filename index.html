@@ -380,7 +380,12 @@ a.primary{display:inline-flex;align-items:center;text-decoration:none;margin-top
 .pgquick{display:flex;gap:8px;flex-wrap:wrap}
 .pgquick .secbtn{min-height:36px;padding:0 12px;font-size:14px}
 /* 系統設定 */
-.cfgsec{border-top:2px solid var(--ink);padding-top:20px;margin-top:28px}
+.cfgsec{border-top:2px solid var(--ink);padding-top:20px;margin-top:20px}
+.cfgnav{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:18px}
+.cfgtab{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 14px;border:2px solid var(--ink);border-radius:4px;background:transparent;color:var(--ink);font:inherit;font-size:16px;font-weight:700;text-align:left;cursor:pointer}
+.cfgtab small{font-size:13px;font-weight:400;color:var(--muted)}
+.cfgtab:hover,.cfgtab[aria-expanded="true"]{background:var(--ink);color:var(--paper)}
+.cfgtab:hover small,.cfgtab[aria-expanded="true"] small{color:var(--paper)}
 .cfgsec h3{font-size:22px;font-weight:700;margin:0 0 6px}
 .cfgtbl{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}
 .cfgtbl th,.cfgtbl td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -771,7 +776,15 @@ header{padding-top:40px}
     <p class="hint" style="font-size:15px">原本要到試算表裡改的設定集中在這裡。只有「系統管理帳號」看得到這一頁；每次修改都會記在試算表「設定修改紀錄」。</p>
     <p class="msg" id="cfgMsg" role="status"></p>
 
-    <div class="cfgsec">
+    <div class="cfgnav" id="cfgNav">
+      <button type="button" class="cfgtab" data-cfgsec="term" aria-expanded="false" aria-controls="cfgSecTerm">屆次<small id="cfgSumTerm"></small></button>
+      <button type="button" class="cfgtab" data-cfgsec="admin" aria-expanded="false" aria-controls="cfgSecAdmin">系統管理帳號<small id="cfgSumAdmin"></small></button>
+      <button type="button" class="cfgtab" data-cfgsec="acc" aria-expanded="false" aria-controls="cfgSecAcc">會內帳號<small id="cfgSumAcc"></small></button>
+      <button type="button" class="cfgtab" data-cfgsec="cl" aria-expanded="false" aria-controls="cfgSecCl">議員名單<small id="cfgSumCl"></small></button>
+      <button type="button" class="cfgtab" data-cfgsec="org" aria-expanded="false" aria-controls="cfgSecOrg">公文發文機關<small id="cfgSumOrg"></small></button>
+    </div>
+
+    <div class="cfgsec" id="cfgSecTerm" hidden>
       <h3>屆次</h3>
       <p class="hint">換屆時修改。新提案的議案編號會從 NTPUSP-新屆次-001 起算。</p>
       <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
@@ -780,7 +793,7 @@ header{padding-top:40px}
       </div>
     </div>
 
-    <div class="cfgsec">
+    <div class="cfgsec" id="cfgSecAdmin" hidden>
       <h3>系統管理帳號</h3>
       <p class="hint">能進入「系統設定」的會內帳號（填「帳號」，多個用逗號分隔），一定要包含你自己。</p>
       <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
@@ -789,7 +802,7 @@ header{padding-top:40px}
       </div>
     </div>
 
-    <div class="cfgsec">
+    <div class="cfgsec" id="cfgSecAcc" hidden>
       <h3>會內帳號</h3>
       <p class="hint">停用帳號、改密碼或改身分後，該帳號原本的登入會立刻失效。密碼不會顯示，只能重設。</p>
       <div class="cfgwrap"><table class="cfgtbl"><thead><tr><th>帳號</th><th>名稱</th><th>身分</th><th>狀態</th><th></th></tr></thead><tbody id="cfgAccList"></tbody></table></div>
@@ -807,10 +820,10 @@ header{padding-top:40px}
       </form>
     </div>
 
-    <div class="cfgsec">
+    <div class="cfgsec" id="cfgSecCl" hidden>
       <h3>議員名單</h3>
-      <p class="hint">陳情頁的議員下拉選單用這份名單；只有「在任」會出現。信箱不會公開。</p>
-      <div class="cfgwrap"><table class="cfgtbl"><thead><tr><th>屆次</th><th>選區</th><th>姓名</th><th>信箱</th><th>狀態</th><th></th></tr></thead><tbody id="cfgClList"></tbody></table></div>
+      <p class="hint">陳情頁的議員下拉選單用這份名單；只有「在任」會出現。信箱不會公開。委員會最多填兩個，職位可以不填。</p>
+      <div class="cfgwrap"><table class="cfgtbl"><thead><tr><th>屆次</th><th>選區</th><th>姓名</th><th>委員會</th><th>職位</th><th>信箱</th><th>狀態</th><th></th></tr></thead><tbody id="cfgClList"></tbody></table></div>
       <div class="btnrow"><button type="button" class="secbtn" id="cfgClNew">＋ 新增議員</button></div>
       <form class="cfgform" id="cfgClForm" hidden novalidate>
         <div class="full" style="font-weight:700" id="cfgClTitle">新增議員</div>
@@ -818,12 +831,15 @@ header{padding-top:40px}
         <div class="fld"><label for="ccSeat">選區 <span class="req">*</span></label><input class="in" id="ccSeat" maxlength="30" autocomplete="off" placeholder="例如：法律學院選區"></div>
         <div class="fld"><label for="ccName">姓名 <span class="req">*</span></label><input class="in" id="ccName" maxlength="20" autocomplete="off"></div>
         <div class="fld"><label for="ccMail">信箱 <span class="req">*</span></label><input class="in" id="ccMail" type="email" maxlength="80" autocomplete="off" spellcheck="false"></div>
+        <div class="fld"><label for="ccCom1">委員會（一）</label><select class="in" id="ccCom1"></select></div>
+        <div class="fld"><label for="ccCom2">委員會（二）</label><select class="in" id="ccCom2"></select></div>
+        <div class="fld"><label for="ccPos">職位</label><select class="in" id="ccPos"></select></div>
         <div class="fld"><label for="ccStatus">狀態</label><select class="in" id="ccStatus"><option>在任</option><option>離任</option></select></div>
         <div class="btnrow"><button type="submit" class="primary" style="margin-top:0">儲存議員</button><button type="button" class="secbtn" id="ccCancel">取消</button></div>
       </form>
     </div>
 
-    <div class="cfgsec">
+    <div class="cfgsec" id="cfgSecOrg" hidden>
       <h3>公文發文機關</h3>
       <p class="hint">公文生成的發文機關資料。「可使用身分」決定哪些身分的帳號能用這個機關名義發文。</p>
       <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
@@ -3218,7 +3234,19 @@ $('pgForm').addEventListener('submit', async (e) => {
 });
 
 /* ====== 秘書處：系統設定（只限「系統管理帳號」；後端每次都會再檢查） ====== */
-const CFG = { data: null, probed: '', acc: null, cl: null };
+const CFG = { data: null, probed: '', acc: null, cl: null, open: '' };
+const CFG_SECS = { term: 'cfgSecTerm', admin: 'cfgSecAdmin', acc: 'cfgSecAcc', cl: 'cfgSecCl', org: 'cfgSecOrg' };
+function cfgShowSec(k) {
+  CFG.open = k;
+  Object.keys(CFG_SECS).forEach((x) => { $(CFG_SECS[x]).hidden = x !== k; });
+  document.querySelectorAll('#cfgNav [data-cfgsec]').forEach((b) => b.setAttribute('aria-expanded', String(b.dataset.cfgsec === k)));
+}
+$('cfgNav').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cfgsec]'); if (!b) return;
+  const k = b.dataset.cfgsec === CFG.open ? '' : b.dataset.cfgsec;
+  cfgShowSec(k);
+  if (k) $(CFG_SECS[k]).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
 const cfgMsg = (t) => { $('cfgMsg').textContent = t; };
 async function cfgPost(data) {
   try { return await secPost(data); }
@@ -3257,8 +3285,13 @@ function cfgRender() {
   $('caRole').innerHTML = (d.roles || []).map((r) => '<option>' + esc(r) + '</option>').join('');
   $('cfgAccList').innerHTML = (d.accounts || []).map((a) => '<tr class="' + (a.on ? '' : 'off') + '"><td>' + esc(a.u) + (a.u === d.me ? '（你）' : '') + '</td><td>' + esc(a.name) + '</td><td>' + esc(a.role || '未設定') + '</td><td>' + (a.on ? '啟用' : '停用') + '</td>' +
     '<td class="act"><button type="button" class="secbtn" data-caedit="' + esc(a.u) + '">編輯</button></td></tr>').join('') || '<tr><td colspan="5">還沒有帳號</td></tr>';
-  $('cfgClList').innerHTML = (d.councillors || []).map((c) => '<tr class="' + (c.on ? '' : 'off') + '"><td>' + esc(c.term) + '</td><td>' + esc(c.seat) + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.mail) + '</td><td>' + (c.on ? '在任' : '離任') + '</td>' +
-    '<td class="act"><button type="button" class="secbtn" data-ccedit="' + esc(c.id) + '">編輯</button> <button type="button" class="secbtn" data-ccdel="' + esc(c.id) + '">刪除</button></td></tr>').join('') || '<tr><td colspan="6">還沒有議員</td></tr>';
+  $('cfgClList').innerHTML = (d.councillors || []).map((c) => '<tr class="' + (c.on ? '' : 'off') + '"><td>' + esc(c.term) + '</td><td>' + esc(c.seat) + '</td><td>' + esc(c.name) + '</td><td>' + esc([c.com1, c.com2].filter(Boolean).join('、') || '—') + '</td><td>' + esc(c.pos || '—') + '</td><td>' + esc(c.mail) + '</td><td>' + (c.on ? '在任' : '離任') + '</td>' +
+    '<td class="act"><button type="button" class="secbtn" data-ccedit="' + esc(c.id) + '">編輯</button> <button type="button" class="secbtn" data-ccdel="' + esc(c.id) + '">刪除</button></td></tr>').join('') || '<tr><td colspan="8">還沒有議員</td></tr>';
+  $('cfgSumTerm').textContent = d.term ? '第 ' + d.term + ' 屆' : '未設定';
+  $('cfgSumAdmin').textContent = (d.admins || []).length + ' 個帳號';
+  $('cfgSumAcc').textContent = (d.accounts || []).filter((a) => a.on).length + ' 個啟用';
+  $('cfgSumCl').textContent = (d.councillors || []).filter((c) => c.on).length + ' 位在任';
+  $('cfgSumOrg').textContent = (d.agencies || []).length + ' 個機關';
   const cur = $('cfgOrgSel').value;
   $('cfgOrgSel').innerHTML = (d.agencies || []).map((a) => '<option>' + esc(a) + '</option>').join('');
   if ((d.agencies || []).indexOf(cur) !== -1) $('cfgOrgSel').value = cur;
@@ -3310,6 +3343,11 @@ function ccOpen(c) {
   $('cfgClTitle').textContent = c ? '編輯議員：' + c.name : '新增議員';
   $('ccTerm').value = c ? c.term : (CFG.data.term || ''); $('ccSeat').value = c ? c.seat : ''; $('ccName').value = c ? c.name : '';
   $('ccMail').value = c ? c.mail : ''; $('ccStatus').value = c && !c.on ? '離任' : '在任';
+  const opts = (list, cur) => '<option value="">（不填）</option>' + list.concat(cur && list.indexOf(cur) === -1 ? [cur] : []).map((x) => '<option>' + esc(x) + '</option>').join('');
+  const coms = CFG.data.coms || [], poss = CFG.data.positions || [];
+  $('ccCom1').innerHTML = opts(coms, c && c.com1); $('ccCom1').value = c ? c.com1 || '' : '';
+  $('ccCom2').innerHTML = opts(coms, c && c.com2); $('ccCom2').value = c ? c.com2 || '' : '';
+  $('ccPos').innerHTML = opts(poss, c && c.pos); $('ccPos').value = c ? c.pos || '' : '';
   $('cfgClForm').hidden = false; $('ccSeat').focus();
 }
 $('cfgClNew').addEventListener('click', () => ccOpen(null));
@@ -3324,7 +3362,8 @@ $('cfgClList').addEventListener('click', async (e) => {
 });
 $('cfgClForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const body = { type: 'cfgCouncillor', id: CFG.cl, term: val('ccTerm'), seat: val('ccSeat'), name: val('ccName'), mail: val('ccMail'), status: $('ccStatus').value };
+  const body = { type: 'cfgCouncillor', id: CFG.cl, term: val('ccTerm'), seat: val('ccSeat'), name: val('ccName'), mail: val('ccMail'), status: $('ccStatus').value, com1: $('ccCom1').value, com2: $('ccCom2').value, pos: $('ccPos').value };
+  if (body.com1 && body.com1 === body.com2) { cfgMsg('兩個委員會不能選同一個。'); return; }
   try { await cfgPost(body); $('cfgClForm').hidden = true; await cfgReload('已儲存議員「' + body.name + '」。'); } catch (er) { cfgMsg(er.message); }
 });
 
