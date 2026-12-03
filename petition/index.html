@@ -1121,6 +1121,9 @@ async function viewSecPetition(id) {
       '<div class="field"><label class="label" for="md" style="font-size:15px">審查日期 <span class="req">*</span></label><input id="md" name="md" type="date" class="input sm" value="' + todayIso() + '"></div>' +
       '<div class="field"><span class="label" style="font-size:15px">審查結果 <span class="req">*</span></span>' + pills('res', [RES.PASS, RES.FIX, RES.REJ]) + '</div>' +
       '<div id="rv-pass" class="field" hidden><label class="label" for="start" style="font-size:15px">公開連署開始日 <span class="req">*</span></label><input id="start" name="start" type="date" class="input sm" value="' + todayIso() + '"><div class="hint" id="rv-end"></div></div>' +
+      '<div id="rv-cm" class="field" hidden><label class="label" for="cm" style="font-size:15px">分案委員會 <span class="req">*</span></label>' +
+      ((S.secCm || []).length ? '<select id="cm" name="cm" class="input sm"><option value="">請選擇程序委員會分案的委員會</option>' + S.secCm.map((x) => '<option value="' + esc(x.name) + '">' + esc(x.name) + '</option>').join('') + '</select><div class="hint">連署達 40 人時，系統會寄出這個委員會的信給請願人。</div>'
+        : '<div class="hint" style="color:var(--orange)">試算表「委員會」工作表還沒有資料，請先填寫後重新整理。</div>') + '</div>' +
       '<div id="rv-rej" class="field" hidden><span class="label" style="font-size:15px">不予受理理由 <span class="req">*</span></span>' + pills('why', WHYS) + '</div>' +
       '<div id="rv-note" class="field" hidden><label class="label" for="note" style="font-size:15px"><span id="rv-note-l">說明</span> <span class="req">*</span></label><textarea id="note" name="note" class="input" rows="4" style="font-size:16px"></textarea><div class="hint">這段文字會寫在通知請願人的信中。</div></div>' +
       '<div id="rv-err" role="alert"></div><button type="submit" class="btn primary lg">登錄結果</button></form>';
@@ -1147,7 +1150,7 @@ async function viewSecPetition(id) {
   if (rv) {
     const sync = () => {
       const r = radio(rv, 'res');
-      $('#rv-pass').hidden = r !== RES.PASS; $('#rv-rej').hidden = r !== RES.REJ; $('#rv-note').hidden = !(r === RES.FIX || r === RES.REJ);
+      $('#rv-pass').hidden = r !== RES.PASS; $('#rv-cm').hidden = r !== RES.PASS; $('#rv-rej').hidden = r !== RES.REJ; $('#rv-note').hidden = !(r === RES.FIX || r === RES.REJ);
       $('#rv-note-l').textContent = r === RES.FIX ? '需補正事項' : '說明（建議的救濟管道等）';
       const s = rv.elements.start.value;
       if (s) { const e = new Date(new Date(s + 'T00:00:00+08:00').getTime() + 29 * 86400000 + 8 * 3600000).toISOString().slice(0, 10); $('#rv-end').textContent = '連署期間一個月，至 ' + fmt(e) + ' 截止。'; }
@@ -1155,14 +1158,15 @@ async function viewSecPetition(id) {
     rv.addEventListener('change', sync); sync();
     rv.addEventListener('submit', (e) => {
       e.preventDefault();
-      const d = { id: p.id, mt: rv.elements.mt.value.trim(), md: rv.elements.md.value, res: radio(rv, 'res'), start: rv.elements.start.value, why: radio(rv, 'why'), note: rv.elements.note.value.trim() };
+      const d = { id: p.id, mt: rv.elements.mt.value.trim(), md: rv.elements.md.value, res: radio(rv, 'res'), start: rv.elements.start.value, why: radio(rv, 'why'), note: rv.elements.note.value.trim(), committee: rv.elements.cm ? rv.elements.cm.value : '' };
       const miss = [];
       if (!d.mt) miss.push('程序委員會會次'); if (!d.md) miss.push('審查日期'); if (!d.res) miss.push('審查結果');
       if (d.res === RES.PASS && !d.start) miss.push('公開連署開始日');
+      if (d.res === RES.PASS && !d.committee) miss.push('分案委員會');
       if (d.res === RES.REJ && !d.why) miss.push('不予受理理由');
       if ((d.res === RES.FIX || d.res === RES.REJ) && !d.note) miss.push(d.res === RES.FIX ? '需補正事項' : '說明');
       if (miss.length) { $('#rv-err').innerHTML = '<div class="alert">請填寫：' + esc(miss.join('、')) + '</div>'; return; }
-      const msg = d.res === RES.PASS ? '請願將於 ' + fmt(d.start) + ' 刊登在連署區，連署一個月，並寫信通知請願人。'
+      const msg = d.res === RES.PASS ? '請願將於 ' + fmt(d.start) + ' 刊登在連署區，連署一個月，並寫信通知請願人。分案：' + d.committee + '。'
         : d.res === RES.FIX ? '系統會把需補正事項寫信給請願人，請願不會公開。' : '請願不會公開，系統會把理由與說明寫信給請願人。';
       showModal('確認登錄：' + d.res, '<p style="margin:0;font-size:16px;line-height:1.7">' + esc(msg) + '</p>', '確認登錄並通知請願人', async () => {
         await api('secReview', d);
@@ -1187,30 +1191,30 @@ async function viewSecPetition(id) {
 // 交付委員會：選好委員會後，用該委員會的信件範本寄信給請願人
 function cmteBox(p) {
   const c = p.cmte, list = S.secCm || [];
-  let body;
-  if (p.count < 40) {
-    body = '<div class="hint" style="margin:0">連署達 40 人後，可以在這裡選擇交付的委員會，系統會寄該委員會的信給請願人。</div>';
-  } else if (!list.length) {
-    body = '<div class="hint" style="margin:0;color:var(--orange)">試算表「委員會」工作表還沒有資料，請先填入委員會名稱、主席與信件範本。</div>';
-  } else {
-    body = (c ? '<div style="font-size:15px;line-height:1.7"><strong>' + esc(c.name) + '</strong>（主席 ' + esc(c.chair || '未填') + '）・' + esc(String(c.at).slice(0, 10).replace(/-/g, '/')) +
-        (c.file ? '・<a href="' + esc(c.file.url) + '" target="_blank" rel="noopener">開啟信件 PDF</a>' : '') +
-        (c.mailed === false ? '・<span style="color:var(--orange);font-weight:700">信件未寄出</span>' : '') +
-        (c.err ? '<div class="hint" style="margin:2px 0 0;color:var(--orange)">' + esc(c.err) + '</div>' : '') + '</div>' : '') +
-      '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label class="label" for="cm-sel" style="font-size:15px">' + (c ? '改交或重寄' : '交付委員會') + '</label>' +
+  let st;
+  if (!c) st = '<div class="hint" style="margin:0;color:var(--orange)">尚未分案。請選擇委員會；連署達 40 人時會寄出該委員會的信。</div>';
+  else if (!c.at) st = '<div style="font-size:15px;line-height:1.7">分案：<strong>' + esc(c.name) + '</strong>（主席 ' + esc(c.chair || '未填') + '）</div><div class="hint" style="margin:0">' + (p.count >= 40 ? '已達 40 人，委員會的信尚未寄出。' : '連署達 40 人時，系統會自動寄出' + esc(c.name) + '的信給請願人。') + '</div>';
+  else st = '<div style="font-size:15px;line-height:1.7">分案：<strong>' + esc(c.name) + '</strong>（主席 ' + esc(c.chair || '未填') + '）・' + esc(String(c.at).slice(0, 10).replace(/-/g, '/')) + ' 已寄信' +
+      (c.file ? '・<a href="' + esc(c.file.url) + '" target="_blank" rel="noopener">開啟信件 PDF</a>' : '') +
+      (c.mailed === false ? '・<span style="color:var(--orange);font-weight:700">信件未寄出</span>' : '') +
+      (c.err ? '<div class="hint" style="margin:2px 0 0;color:var(--orange)">' + esc(c.err) + '</div>' : '') + '</div>';
+  const ctl = list.length
+    ? '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><label class="label" for="cm-sel" style="font-size:15px">' + (c ? '改分案' : '分案') + '</label>' +
       '<select id="cm-sel" class="input sm" style="flex:1 1 180px">' + list.map((x) => '<option value="' + esc(x.name) + '"' + (c && c.name === x.name ? ' selected' : '') + '>' + esc(x.name) + (x.ready ? '' : '（無信件範本）') + '</option>').join('') + '</select>' +
-      '<button type="button" class="btn sm' + (c ? '' : ' primary') + '" data-act="secAssign">' + (c ? '重新寄出' : '交付並寄信') + '</button></div>';
-  }
-  return '<section class="stack" style="gap:10px;padding-top:18px;border-top:1px solid var(--line)"><div class="h4">交付委員會</div>' + body + '</section>';
+      '<button type="button" class="btn sm' + (c ? '' : ' primary') + '" data-act="secAssign">' + (p.count >= 40 ? (c && c.at ? '重新寄出' : '儲存並寄信') : '儲存') + '</button></div>'
+    : '<div class="hint" style="margin:0;color:var(--orange)">試算表「委員會」工作表還沒有資料。</div>';
+  return '<section class="stack" style="gap:10px;padding-top:18px;border-top:1px solid var(--line)"><div class="h4">分案委員會</div>' + st + ctl + '</section>';
 }
 function secAssign() {
   const id = route().b, p = S.sec && S.sec.find((x) => x.id === id);
   const sel = $('#cm-sel');
   if (!p || !sel) return;
-  const name = sel.value;
-  showModal('交付' + name, '<p style="margin:0;font-size:16px;line-height:1.7">系統會用' + esc(name) + '的信件範本，寄信給請願人，副本寄秘書處；連署頁「40 人」的處理進度若還沒填寫，會自動寫上「已交' + esc(name) + '審查」。</p>', '確認寄出', async () => {
+  const name = sel.value, send = p.count >= 40;
+  showModal((p.cmte ? '改分案：' : '分案：') + name, '<p style="margin:0;font-size:16px;line-height:1.7">' + (send
+    ? '已達 40 人，系統會用' + esc(name) + '的信件範本寄信給請願人，副本寄秘書處。'
+    : '連署達 40 人時，系統會自動寄出' + esc(name) + '的信給請願人。') + '</p>', send ? '確認寄出' : '確認', async () => {
     await api('secAssign', { pid: p.pid, committee: name });
-    closeModal(); toast('已交付並寄信');
+    closeModal(); toast(send ? '已寄出委員會的信' : '已更新分案');
     S.sec = null; S.list = null; viewSecPetition(id);
   }, { cancel: '取消' });
 }
