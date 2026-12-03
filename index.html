@@ -369,6 +369,10 @@ a.primary{display:inline-flex;align-items:center;text-decoration:none;margin-top
 .pglist .t{font-size:16px;line-height:1.5;min-width:0}
 .pglist .t small{display:block;font-size:13px;color:var(--muted)}
 .pglist .secbtn{min-height:36px;padding:0 14px;font-size:14px}
+.pglist .acts{display:flex;gap:6px;align-items:center}
+.pglist .pcbtn{background:none;border:0;padding:4px 6px;font:inherit;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.pglist .pcbtn:hover{color:var(--ink)}
+.pgedit textarea.in{min-height:140px;padding:12px 16px;line-height:1.7;resize:vertical}
 @media (max-width:640px){.pglist li{grid-template-columns:1fr auto}.pglist .id{grid-column:1/-1}}
 .pgedit{margin-top:16px;padding:18px;border:2px solid var(--ink);border-radius:6px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px 20px}
 .pgedit .full{grid-column:1/-1}
@@ -865,6 +869,23 @@ header{padding-top:40px}
       <div class="fld full"><label for="pgNote">最新說明</label><input class="in" id="pgNote" maxlength="300" autocomplete="off" placeholder="例如：12/10 第 5 次常會一讀通過，交付法制委員會審查"></div>
       <div class="full pgquick" id="pgQuick"></div>
       <div class="btnrow"><button type="submit" class="primary" id="pgSave" style="margin-top:0">儲存進度</button><button type="button" class="secbtn" id="pgCancel">取消</button></div>
+    </form>
+    <form class="pgedit" id="pcForm" hidden novalidate>
+      <div class="full"><div style="font-size:13px;color:var(--muted)" id="pcId"></div><div style="font-size:20px;font-weight:700">修改議案內容</div><p class="hint" style="margin:4px 0 0;font-size:13px">只改內容；審查進度請用「更新進度」。存檔後議案查詢約 1 分鐘內更新。</p></div>
+      <div class="fld full"><label for="pcTitle">標題（案由）<span class="req">*</span></label><input class="in" id="pcTitle" maxlength="200" autocomplete="off"></div>
+      <div class="fld"><label for="pcCat">分類</label><select class="in" id="pcCat"></select></div>
+      <div class="fld"><label for="pcName">提案人姓名</label><input class="in" id="pcName" maxlength="100" autocomplete="off" placeholder="共同提案用頓號分隔"></div>
+      <div class="fld"><label for="pcPtitle">提案人職稱</label><input class="in" id="pcPtitle" maxlength="40" autocomplete="off"></div>
+      <div class="fld"><label for="pcUnit">提案單位</label><input class="in" id="pcUnit" maxlength="40" autocomplete="off"></div>
+      <div class="fld"><label for="pcDate">提案日期</label><input class="in" id="pcDate" maxlength="40" autocomplete="off"></div>
+      <div class="fld full"><label for="pcSum">說明</label><textarea class="in" id="pcSum" maxlength="5000"></textarea></div>
+      <div class="full" style="font-weight:700;font-size:15px">附件（貼連結，或寫成「顯示名稱 | 網址」）</div>
+      <div class="fld full"><input class="in" id="pcF1" maxlength="500" placeholder="附件1" autocomplete="off" spellcheck="false"></div>
+      <div class="fld full"><input class="in" id="pcF2" maxlength="500" placeholder="附件2" autocomplete="off" spellcheck="false"></div>
+      <div class="fld full"><input class="in" id="pcF3" maxlength="500" placeholder="附件3" autocomplete="off" spellcheck="false"></div>
+      <div class="fld full"><input class="in" id="pcF4" maxlength="500" placeholder="附件4" autocomplete="off" spellcheck="false"></div>
+      <div class="fld full"><input class="in" id="pcF5" maxlength="500" placeholder="附件5" autocomplete="off" spellcheck="false"></div>
+      <div class="btnrow"><button type="submit" class="primary" id="pcSave" style="margin-top:0">儲存內容</button><button type="button" class="secbtn" id="pcCancel">取消</button></div>
     </form>
     <ul class="pglist" id="pgList"></ul>
   </section>
@@ -3120,12 +3141,13 @@ function pgRender() {
   const q = val('pgQ').toLowerCase(), only = $('pgOpen').checked;
   const list = (S.bills || []).filter((b) => (!only || b.status === '審查中') &&
     (!q || String(b.id).toLowerCase().indexOf(q) !== -1 || String(b.title).toLowerCase().indexOf(q) !== -1));
-  $('pgList').innerHTML = list.slice(0, 80).map((b) => '<li class="' + (b.id === PG.id ? 'on' : '') + '"><span class="id">' + esc(b.id) + '</span>' +
+  $('pgList').innerHTML = list.slice(0, 80).map((b) => '<li class="' + (b.id === PG.id || b.id === PC.id ? 'on' : '') + '"><span class="id">' + esc(b.id) + '</span>' +
     '<span class="t">' + esc(b.title) + '<small>' + esc(b.cat) + '・' + esc(STAGES[b.stage]) + '・' + esc(b.status) + (b.committee ? '・' + esc(b.committee) : '') + '</small></span>' +
-    '<button type="button" class="secbtn" data-pg="' + esc(b.id) + '">更新進度</button></li>').join('') ||
+    '<span class="acts"><button type="button" class="pcbtn" data-pc="' + esc(b.id) + '" aria-label="修改 ' + esc(b.id) + ' 的內容">內容</button><button type="button" class="secbtn" data-pg="' + esc(b.id) + '">更新進度</button></span></li>').join('') ||
     '<li style="display:block;color:var(--muted)">' + ((S.bills || []).length ? '沒有符合的議案' : '議案載入中…') + '</li>';
 }
 function pgOpen(b) {
+  $('pcForm').hidden = true; PC.id = null;
   PG.id = b.id;
   PG.prev = { stage: STAGES[b.stage], status: b.status, committee: b.committee || '', note: b.note || '' };
   $('pgId').textContent = b.id + '・' + b.cat; $('pgTitle').textContent = b.title;
@@ -3137,9 +3159,42 @@ function pgOpen(b) {
   $('pgForm').hidden = false; $('pgMsg').textContent = '';
   pgRender(); $('pgForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); $('pgStage').focus();
 }
+/* 議案內容（與進度分開）：開啟時向後端讀試算表原始內容，存檔只送內容欄位 */
+const PC = { id: null, prev: null };
+const PC_KEYS = { title: 'pcTitle', cat: 'pcCat', name: 'pcName', ptitle: 'pcPtitle', unit: 'pcUnit', date: 'pcDate', summary: 'pcSum', f1: 'pcF1', f2: 'pcF2', f3: 'pcF3', f4: 'pcF4', f5: 'pcF5' };
+$('pcCat').innerHTML = CATS.map((x) => '<option>' + esc(x) + '</option>').join('');
+async function pcOpen(id) {
+  $('pgForm').hidden = true; PG.id = null;
+  $('pgMsg').textContent = '讀取 ' + id + ' 的內容…';
+  let out;
+  try { out = await secPost({ type: 'billContentGet', id: id }); }
+  catch (er) { $('pgMsg').textContent = er.message; if (/重新登入/.test(er.message)) { setAuthed(''); setTimeout(() => route(), 1200); } return; }
+  PC.id = id; PC.prev = out.values;
+  Object.keys(PC_KEYS).forEach((k) => { $(PC_KEYS[k]).value = out.values[k] || ''; });
+  if (CATS.indexOf(out.values.cat) === -1) $('pcCat').value = '一般提案';
+  $('pcId').textContent = id; $('pgMsg').textContent = '';
+  $('pcForm').hidden = false; pgRender();
+  $('pcForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); $('pcTitle').focus();
+}
+$('pcCancel').addEventListener('click', () => { $('pcForm').hidden = true; PC.id = null; pgRender(); });
+$('pcForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const values = {}; Object.keys(PC_KEYS).forEach((k) => { values[k] = $(PC_KEYS[k]).value.trim(); });
+  if (!values.title) { $('pgMsg').textContent = '請填寫標題（案由）。'; return; }
+  const btn = $('pcSave'); btn.disabled = true; btn.textContent = '儲存中…';
+  try {
+    const out = await secPost({ type: 'billContent', id: PC.id, values: values, prev: PC.prev });
+    const id = PC.id; $('pcForm').hidden = true; PC.id = null;
+    $('pgMsg').textContent = out.changed ? '已更新 ' + id + ' 的內容。' : id + ' 的內容沒有變更。';
+    await load(); pgRender();
+  } catch (er) {
+    $('pgMsg').textContent = er.message;
+    if (/重新登入/.test(er.message)) { setAuthed(''); setTimeout(() => route(), 1200); }
+  } finally { btn.disabled = false; btn.textContent = '儲存內容'; }
+});
 $('pgQ').addEventListener('input', pgRender);
 $('pgOpen').addEventListener('change', pgRender);
-$('pgList').addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (!b) return; const x = (S.bills || []).find((y) => y.id === b.dataset.pg); if (x) pgOpen(x); });
+$('pgList').addEventListener('click', (e) => { const c = e.target.closest('[data-pc]'); if (c) { pcOpen(c.dataset.pc); return; } const b = e.target.closest('[data-pg]'); if (!b) return; const x = (S.bills || []).find((y) => y.id === b.dataset.pg); if (x) pgOpen(x); });
 $('pgQuick').addEventListener('click', (e) => {
   const b = e.target.closest('[data-pgq]'); if (!b) return;
   const k = b.dataset.pgq;
