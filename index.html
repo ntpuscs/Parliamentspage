@@ -349,6 +349,22 @@ a.primary{display:inline-flex;align-items:center;text-decoration:none;margin-top
 .grid7 .dots{display:none;gap:3px;flex-wrap:wrap}
 .grid7 .dots i{width:7px;height:7px;border-radius:50%}
 .mlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+/* 系統設定 */
+.cfgsec{border-top:2px solid var(--ink);padding-top:20px;margin-top:28px}
+.cfgsec h3{font-size:22px;font-weight:700;margin:0 0 6px}
+.cfgtbl{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}
+.cfgtbl th,.cfgtbl td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.cfgtbl th{font-size:13px;color:var(--muted);font-weight:700}
+.cfgtbl td.act{white-space:nowrap;text-align:right}
+.cfgtbl tr.off td:not(.act){color:var(--muted)}
+.cfgtbl .secbtn{min-height:36px;padding:0 12px;font-size:14px}
+.cfgwrap{overflow-x:auto}
+.cfgform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:16px 20px;margin-top:16px;padding:16px;border:2px dashed var(--line);border-radius:6px}
+.cfgform .full{grid-column:1/-1}
+.cfgform .btnrow{grid-column:1/-1;margin:0}
+.cfgform .hint{font-size:13px;color:var(--muted);margin:0}
+.cfgchk{display:flex;align-items:center;gap:8px;font-size:16px;min-height:52px}
+.cfgchk input{width:20px;height:20px}
 .mlist li{display:grid;grid-template-columns:5.5em 1fr;gap:4px 16px;padding:14px 4px;border-bottom:1px solid var(--line);scroll-margin-top:16px}
 .mlist li.hl{background:var(--infobg)}
 .mlist .dt{font-size:15px;font-weight:700;line-height:1.5}
@@ -729,6 +745,7 @@ header{padding-top:40px}
     <button type="button" role="tab" id="stab-agenda" aria-controls="secAgenda" data-st="agenda"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>議程與會議記錄</button>
     <button type="button" role="tab" id="stab-meet" aria-controls="secMeet" data-st="meet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>會議期程</button>
     <button type="button" role="tab" id="stab-photo" aria-controls="secPhoto" data-st="photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4.5 21c1-4 4-6 7.5-6s6.5 2 7.5 6"/></svg>議員照片裁切</button>
+    <button type="button" role="tab" id="stab-cfg" aria-controls="secCfg" data-st="cfg" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>系統設定</button>
   </nav>
 
   <section class="agenda sectab" id="secAgenda" role="tabpanel" aria-labelledby="stab-agenda">
@@ -783,6 +800,84 @@ header{padding-top:40px}
     <div style="font-size:16px;font-weight:700;margin-top:8px">即將舉行的會議</div>
     <ul class="mlist" id="mtList"></ul>
     <button type="button" class="more" id="mtPast" style="align-self:flex-start">顯示過去的會議</button>
+  </section>
+
+  <section class="agenda sectab" id="secCfg" role="tabpanel" aria-labelledby="stab-cfg" hidden>
+    <h2 style="font-size:30px;font-weight:700">系統設定</h2>
+    <p class="hint" style="font-size:15px">原本要到試算表裡改的設定集中在這裡。只有「系統管理帳號」看得到這一頁；每次修改都會記在試算表「設定修改紀錄」。</p>
+    <p class="msg" id="cfgMsg" role="status"></p>
+
+    <div class="cfgsec">
+      <h3>屆次</h3>
+      <p class="hint">換屆時修改。新提案的議案編號會從 NTPUSP-新屆次-001 起算。</p>
+      <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+        <div class="fld" style="max-width:200px"><label for="cfgTerm">目前屆次</label><input class="in" id="cfgTerm" inputmode="numeric" maxlength="3" autocomplete="off"></div>
+        <button type="button" class="primary" id="cfgTermSave" style="margin-top:0">儲存屆次</button>
+      </div>
+    </div>
+
+    <div class="cfgsec">
+      <h3>系統管理帳號</h3>
+      <p class="hint">能進入「系統設定」的會內帳號（填「帳號」，多個用逗號分隔），一定要包含你自己。</p>
+      <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+        <div class="fld" style="flex:1;min-width:240px"><label for="cfgAdmins">帳號</label><input class="in" id="cfgAdmins" autocomplete="off"></div>
+        <button type="button" class="primary" id="cfgAdminsSave" style="margin-top:0">儲存</button>
+      </div>
+    </div>
+
+    <div class="cfgsec">
+      <h3>會內帳號</h3>
+      <p class="hint">停用帳號、改密碼或改身分後，該帳號原本的登入會立刻失效。密碼不會顯示，只能重設。</p>
+      <div class="cfgwrap"><table class="cfgtbl"><thead><tr><th>帳號</th><th>名稱</th><th>身分</th><th>狀態</th><th></th></tr></thead><tbody id="cfgAccList"></tbody></table></div>
+      <div class="btnrow"><button type="button" class="secbtn" id="cfgAccNew">＋ 新增帳號</button></div>
+      <form class="cfgform" id="cfgAccForm" hidden novalidate>
+        <div class="full" style="font-weight:700" id="cfgAccTitle">新增帳號</div>
+        <div class="fld"><label for="caU">帳號 <span class="req">*</span></label><input class="in" id="caU" maxlength="40" autocomplete="off" spellcheck="false"></div>
+        <div class="fld"><label for="caName">名稱 <span class="req">*</span></label><input class="in" id="caName" maxlength="40" autocomplete="off" placeholder="例如：王小明、學生會財務部"></div>
+        <div class="fld"><label for="caRole">身分 <span class="req">*</span></label><select class="in" id="caRole"></select></div>
+        <label class="cfgchk"><input type="checkbox" id="caOn" checked> 啟用（可以登入）</label>
+        <div class="fld full"><label for="caPass" id="caPassL">密碼 <span class="req">*</span></label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><input class="in" id="caPass" type="text" maxlength="64" autocomplete="new-password" spellcheck="false" style="flex:1;min-width:200px"><button type="button" class="secbtn" id="caGen">產生隨機密碼</button></div>
+          <p class="hint" id="caPassHint">至少 8 個字元。存檔前請先把密碼抄下來交給使用者，存檔後就不會再顯示。</p></div>
+        <div class="btnrow"><button type="submit" class="primary" style="margin-top:0">儲存帳號</button><button type="button" class="secbtn" id="caCancel">取消</button></div>
+      </form>
+    </div>
+
+    <div class="cfgsec">
+      <h3>議員名單</h3>
+      <p class="hint">陳情頁的議員下拉選單用這份名單；只有「在任」會出現。信箱不會公開。</p>
+      <div class="cfgwrap"><table class="cfgtbl"><thead><tr><th>屆次</th><th>選區</th><th>姓名</th><th>信箱</th><th>狀態</th><th></th></tr></thead><tbody id="cfgClList"></tbody></table></div>
+      <div class="btnrow"><button type="button" class="secbtn" id="cfgClNew">＋ 新增議員</button></div>
+      <form class="cfgform" id="cfgClForm" hidden novalidate>
+        <div class="full" style="font-weight:700" id="cfgClTitle">新增議員</div>
+        <div class="fld"><label for="ccTerm">屆次 <span class="req">*</span></label><input class="in" id="ccTerm" inputmode="numeric" maxlength="3" autocomplete="off"></div>
+        <div class="fld"><label for="ccSeat">選區 <span class="req">*</span></label><input class="in" id="ccSeat" maxlength="30" autocomplete="off" placeholder="例如：法律學院選區"></div>
+        <div class="fld"><label for="ccName">姓名 <span class="req">*</span></label><input class="in" id="ccName" maxlength="20" autocomplete="off"></div>
+        <div class="fld"><label for="ccMail">信箱 <span class="req">*</span></label><input class="in" id="ccMail" type="email" maxlength="80" autocomplete="off" spellcheck="false"></div>
+        <div class="fld"><label for="ccStatus">狀態</label><select class="in" id="ccStatus"><option>在任</option><option>離任</option></select></div>
+        <div class="btnrow"><button type="submit" class="primary" style="margin-top:0">儲存議員</button><button type="button" class="secbtn" id="ccCancel">取消</button></div>
+      </form>
+    </div>
+
+    <div class="cfgsec">
+      <h3>公文發文機關</h3>
+      <p class="hint">公文生成的發文機關資料。「可使用身分」決定哪些身分的帳號能用這個機關名義發文。</p>
+      <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+        <div class="fld" style="min-width:220px"><label for="cfgOrgSel">機關</label><select class="in" id="cfgOrgSel"></select></div>
+        <button type="button" class="secbtn" id="cfgOrgNew">＋ 新增機關（例如新設委員會）</button>
+      </div>
+      <form class="cfgform" id="cfgOrgAddForm" hidden novalidate>
+        <div class="full" style="font-weight:700">新增發文機關</div>
+        <div class="fld"><label for="coName">機關簡稱 <span class="req">*</span></label><input class="in" id="coName" maxlength="20" autocomplete="off" placeholder="例如：程序委員會"></div>
+        <div class="fld"><label for="coFull">機關全銜 <span class="req">*</span></label><input class="in" id="coFull" maxlength="60" autocomplete="off" placeholder="國立臺北大學三峽校區學生議會○○委員會"></div>
+        <div class="fld"><label for="coRoles">可使用身分</label><input class="in" id="coRoles" maxlength="60" autocomplete="off" value="秘書處"></div>
+        <div class="btnrow"><button type="submit" class="primary" style="margin-top:0">新增機關</button><button type="button" class="secbtn" id="coCancel">取消</button></div>
+      </form>
+      <form class="cfgform" id="cfgOrgForm" novalidate>
+        <div id="cfgOrgFields" class="full" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px 20px"></div>
+        <div class="btnrow"><button type="submit" class="primary" style="margin-top:0">儲存機關設定</button></div>
+      </form>
+    </div>
   </section>
 
   <section class="agenda sectab" id="secPhoto" role="tabpanel" aria-labelledby="stab-photo" hidden>
@@ -2193,7 +2288,7 @@ function show(name) {
   if (name === 'pub' || name === 'proposer' || name === 'bill') loadPeople();
   if (name === 'history') { renderHistory(); loadHistory(); document.title = '歷史議案｜國立臺北大學三峽校區學生議會'; }
   if (name !== 'proposer' && name !== 'bill' && name !== 'history') document.title = '國立臺北大學三峽校區學生議會';
-  if (name === 'sec') loadMeetings(true);
+  if (name === 'sec') { loadMeetings(true); cfgProbe(); }
   if (name === 'docs') gwOpenDocs();
   if (name === 'reply') { $('rpMsg').hidden = true; RP.open = null; RP.replying = null; loadReplies(); }
 }
@@ -2915,9 +3010,9 @@ $('mtList').addEventListener('click', async (e) => {
 });
 
 /* ====== 秘書處後台選單 ====== */
-const SEC_TABS = ['agenda', 'meet', 'photo'];
+const SEC_TABS = ['agenda', 'meet', 'photo', 'cfg'];
 function secTab(k, focus) {
-  if (SEC_TABS.indexOf(k) === -1) k = 'agenda';
+  if (SEC_TABS.indexOf(k) === -1 || $('stab-' + k).hidden) k = 'agenda';
   SEC_TABS.forEach((t) => {
     const on = t === k, b = $('stab-' + t);
     b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
@@ -2928,10 +3023,125 @@ function secTab(k, focus) {
 }
 document.querySelector('.sectabs').addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b) secTab(b.dataset.st); });
 document.querySelector('.sectabs').addEventListener('keydown', (e) => {   // 左右方向鍵切換
-  const i = SEC_TABS.indexOf(document.activeElement && document.activeElement.dataset.st); if (i === -1) return;
-  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); secTab(SEC_TABS[(i + (e.key === 'ArrowRight' ? 1 : SEC_TABS.length - 1)) % SEC_TABS.length], true); }
+  const tabs = SEC_TABS.filter((t) => !$('stab-' + t).hidden);
+  const i = tabs.indexOf(document.activeElement && document.activeElement.dataset.st); if (i === -1) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); secTab(tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length], true); }
 });
 secTab((() => { try { return sessionStorage.getItem('secTab'); } catch (e) { return ''; } })());
+
+/* ====== 秘書處：系統設定（只限「系統管理帳號」；後端每次都會再檢查） ====== */
+const CFG = { data: null, probed: '', acc: null, cl: null };
+const cfgMsg = (t) => { $('cfgMsg').textContent = t; };
+async function cfgPost(data) {
+  try { return await secPost(data); }
+  catch (e) { if (/重新登入/.test(e.message)) { setAuthed(''); setTimeout(() => go('sec'), 1200); } throw e; }
+}
+/** 進入秘書處後台時查一次是否為系統管理帳號；是才顯示「系統設定」分頁 */
+async function cfgProbe(force) {
+  if (!force && CFG.probed === secTok()) return;
+  CFG.probed = secTok();
+  let out = null;
+  try { out = await secPost({ type: 'cfgGet' }); } catch (e) { out = null; }
+  const ok = !!(out && out.ok);
+  $('stab-cfg').hidden = !ok;
+  if (!ok) { if (!$('secCfg').hidden) secTab('agenda'); return; }
+  CFG.data = out; cfgRender();
+  let saved = ''; try { saved = sessionStorage.getItem('secTab') || ''; } catch (e) {}
+  if (saved === 'cfg') secTab('cfg');
+}
+async function cfgReload(msg) { CFG.probed = ''; await cfgProbe(true); if (msg) cfgMsg(msg); }
+function cfgRender() {
+  const d = CFG.data;
+  $('cfgTerm').value = d.term || '';
+  $('cfgAdmins').value = (d.admins || []).join(', ');
+  $('caRole').innerHTML = (d.roles || []).map((r) => '<option>' + esc(r) + '</option>').join('');
+  $('cfgAccList').innerHTML = (d.accounts || []).map((a) => '<tr class="' + (a.on ? '' : 'off') + '"><td>' + esc(a.u) + (a.u === d.me ? '（你）' : '') + '</td><td>' + esc(a.name) + '</td><td>' + esc(a.role || '未設定') + '</td><td>' + (a.on ? '啟用' : '停用') + '</td>' +
+    '<td class="act"><button type="button" class="secbtn" data-caedit="' + esc(a.u) + '">編輯</button></td></tr>').join('') || '<tr><td colspan="5">還沒有帳號</td></tr>';
+  $('cfgClList').innerHTML = (d.councillors || []).map((c) => '<tr class="' + (c.on ? '' : 'off') + '"><td>' + esc(c.term) + '</td><td>' + esc(c.seat) + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.mail) + '</td><td>' + (c.on ? '在任' : '離任') + '</td>' +
+    '<td class="act"><button type="button" class="secbtn" data-ccedit="' + esc(c.id) + '">編輯</button> <button type="button" class="secbtn" data-ccdel="' + esc(c.id) + '">刪除</button></td></tr>').join('') || '<tr><td colspan="6">還沒有議員</td></tr>';
+  const cur = $('cfgOrgSel').value;
+  $('cfgOrgSel').innerHTML = (d.agencies || []).map((a) => '<option>' + esc(a) + '</option>').join('');
+  if ((d.agencies || []).indexOf(cur) !== -1) $('cfgOrgSel').value = cur;
+  cfgOrgFields();
+}
+function cfgOrgFields() {
+  const d = CFG.data, ag = $('cfgOrgSel').value, v = (d.orgs || {})[ag] || {};
+  $('cfgOrgForm').hidden = !ag;
+  $('cfgOrgFields').innerHTML = (d.orgItems || []).map((it, i) => '<div class="fld"><label for="cof' + i + '">' + esc(it.l) + '</label>' +
+    '<input class="in" id="cof' + i + '" data-ok="' + esc(it.k) + '" maxlength="300" autocomplete="off" spellcheck="false" value="' + esc(v[it.k] || '') + '">' +
+    (it.h ? '<p class="hint" style="font-size:13px;margin:0">' + esc(it.h) + '</p>' : '') + '</div>').join('');
+}
+$('cfgOrgSel').addEventListener('change', cfgOrgFields);
+
+$('cfgTermSave').addEventListener('click', async () => {
+  const t = val('cfgTerm').normalize('NFKC');
+  if (!/^\d{1,3}$/.test(t)) { cfgMsg('屆次請填數字，例如 28。'); return; }
+  if (t !== String(CFG.data.term) && !(await confirmBox('確定把屆次改成第 ' + t + ' 屆？', [['之後新提案的編號', 'NTPUSP-' + t + '-001 起']]))) return;
+  try { await cfgPost({ type: 'cfgTerm', term: t }); await cfgReload('已儲存：第 ' + t + ' 屆。'); } catch (e) { cfgMsg(e.message); }
+});
+$('cfgAdminsSave').addEventListener('click', async () => {
+  try { await cfgPost({ type: 'cfgAdmins', admins: val('cfgAdmins') }); await cfgReload('已儲存系統管理帳號。'); } catch (e) { cfgMsg(e.message); }
+});
+
+/* 會內帳號 */
+const genPass = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; const a = new Uint32Array(12); crypto.getRandomValues(a); return [...a].map((n) => c[n % c.length]).join(''); };
+function caOpen(a) {
+  CFG.acc = a ? a.u : '';
+  $('cfgAccTitle').textContent = a ? '編輯帳號：' + a.u : '新增帳號';
+  $('caU').value = a ? a.u : ''; $('caName').value = a ? a.name : ''; $('caRole').value = a ? a.role : (CFG.data.roles || [])[0] || '';
+  $('caOn').checked = a ? a.on : true; $('caPass').value = '';
+  $('caPassL').innerHTML = a ? '重設密碼' : '密碼 <span class="req">*</span>';
+  $('caPassHint').textContent = a ? '留空＝不變更密碼。重設後請把新密碼交給使用者，存檔後就不會再顯示。' : '至少 8 個字元。存檔前請先把密碼抄下來交給使用者，存檔後就不會再顯示。';
+  $('cfgAccForm').hidden = false; $('caU').focus();
+}
+$('cfgAccNew').addEventListener('click', () => caOpen(null));
+$('caCancel').addEventListener('click', () => { $('cfgAccForm').hidden = true; });
+$('caGen').addEventListener('click', () => { $('caPass').value = genPass(); });
+$('cfgAccList').addEventListener('click', (e) => { const b = e.target.closest('[data-caedit]'); if (b) caOpen((CFG.data.accounts || []).find((a) => a.u === b.dataset.caedit)); });
+$('cfgAccForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { type: 'cfgAccount', orig: CFG.acc, u: val('caU'), name: val('caName'), role: $('caRole').value, on: $('caOn').checked, pass: $('caPass').value };
+  try { await cfgPost(body); $('cfgAccForm').hidden = true; await cfgReload('已儲存帳號「' + body.u + '」' + (body.pass ? '（含新密碼）' : '') + '。'); } catch (er) { cfgMsg(er.message); }
+});
+
+/* 議員名單 */
+function ccOpen(c) {
+  CFG.cl = c ? c.id : '';
+  $('cfgClTitle').textContent = c ? '編輯議員：' + c.name : '新增議員';
+  $('ccTerm').value = c ? c.term : (CFG.data.term || ''); $('ccSeat').value = c ? c.seat : ''; $('ccName').value = c ? c.name : '';
+  $('ccMail').value = c ? c.mail : ''; $('ccStatus').value = c && !c.on ? '離任' : '在任';
+  $('cfgClForm').hidden = false; $('ccSeat').focus();
+}
+$('cfgClNew').addEventListener('click', () => ccOpen(null));
+$('ccCancel').addEventListener('click', () => { $('cfgClForm').hidden = true; });
+$('cfgClList').addEventListener('click', async (e) => {
+  const ed = e.target.closest('[data-ccedit]');
+  if (ed) { ccOpen((CFG.data.councillors || []).find((c) => c.id === ed.dataset.ccedit)); return; }
+  const del = e.target.closest('[data-ccdel]'); if (!del) return;
+  const c = (CFG.data.councillors || []).find((x) => x.id === del.dataset.ccdel); if (!c) return;
+  if (!(await confirmBox('確定從名單刪除這位議員？', [['姓名', c.name], ['選區', c.seat], ['提醒', '卸任通常改成「離任」即可，刪除後無法復原。']]))) return;
+  try { await cfgPost({ type: 'cfgCouncillorDel', id: c.id }); await cfgReload('已刪除「' + c.name + '」。'); } catch (er) { cfgMsg(er.message); }
+});
+$('cfgClForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { type: 'cfgCouncillor', id: CFG.cl, term: val('ccTerm'), seat: val('ccSeat'), name: val('ccName'), mail: val('ccMail'), status: $('ccStatus').value };
+  try { await cfgPost(body); $('cfgClForm').hidden = true; await cfgReload('已儲存議員「' + body.name + '」。'); } catch (er) { cfgMsg(er.message); }
+});
+
+/* 公文發文機關 */
+$('cfgOrgNew').addEventListener('click', () => { $('cfgOrgAddForm').hidden = false; $('coName').focus(); });
+$('coCancel').addEventListener('click', () => { $('cfgOrgAddForm').hidden = true; });
+$('cfgOrgAddForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { type: 'cfgOrgAdd', agency: val('coName'), fullName: val('coFull'), roles: val('coRoles') };
+  try { await cfgPost(body); $('cfgOrgAddForm').hidden = true; $('coName').value = $('coFull').value = ''; await cfgReload('已新增發文機關「' + body.agency + '」，請補上地址、字軌等資料。'); $('cfgOrgSel').value = body.agency; cfgOrgFields(); } catch (er) { cfgMsg(er.message); }
+});
+$('cfgOrgForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const ag = $('cfgOrgSel').value, values = {};
+  $('cfgOrgFields').querySelectorAll('[data-ok]').forEach((i) => { values[i.dataset.ok] = i.value.trim(); });
+  try { await cfgPost({ type: 'cfgOrg', agency: ag, values: values }); await cfgReload('已儲存「' + ag + '」的機關設定。'); } catch (er) { cfgMsg(er.message); }
+});
 
 /* ====== 秘書處：議員照片裁切（圓形 .svg / .png，全部在瀏覽器本機處理） ====== */
 const PH = [];
