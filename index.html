@@ -1209,7 +1209,7 @@ header{padding-top:40px}
         <input class="in" id="iMeeting" placeholder="例如：第 27 屆第 5 次常會" aria-describedby="iMHint" autocomplete="off">
         <div class="sub" id="iMHint">會議時間與地點以議會秘書處發出的開會通知為準。</div></div>
       <div class="fld"><label for="iOrg">受邀機關 <span class="req">*</span></label>
-        <select class="in" id="iOrg"><option value="">請選擇</option><option>學生會</option><option>學生法院</option></select></div>
+        <select class="in" id="iOrg"><option value="">請選擇</option><option>學生會</option><option>選委會</option><option>學生法院</option></select></div>
       <div class="fld"><span class="lb">受邀人 <span class="req">*</span></span>
         <div class="notice" id="iCourtHint" hidden>學生法院僅能邀請<strong>書記長</strong>列席備詢，請填寫姓名。</div>
         <div id="iPeople" style="display:flex;flex-direction:column;gap:10px"></div>
@@ -2643,7 +2643,7 @@ $('iPeople').addEventListener('click', (e) => { const b = e.target.closest('[dat
 $('iAddP').addEventListener('click', () => { people.push({ title: '', name: '' }); renderPeople(); });
 function drawITo() {
   const o = val('iOrg');
-  const r = !o ? ['受邀機關', '（選擇受邀機關後顯示）'] : o === '學生法院' ? ['學生法院', 'ntpucourt@gmail.com'] : ['學生會', 'ntpusu@gm.ntpu.edu.tw'];
+  const r = !o ? ['受邀機關', '（選擇受邀機關後顯示）'] : o === '學生法院' ? ['學生法院', 'ntpucourt@gmail.com'] : o === '選委會' ? ['選委會', 'ntpu.vote@gmail.com'] : ['學生會', 'ntpusu@gm.ntpu.edu.tw'];
   $('iTo').innerHTML = sendToHtml(r[0], r[1], true, val('iMail'));
 }
 $('iOrg').addEventListener('change', () => {
