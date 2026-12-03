@@ -238,7 +238,8 @@ var GWPDF = (function () {
   };
   /** 預先載入元件與字型（打開公文時先做，按預覽就不用等） */
   function warm() {
-    return Promise.all([loadLibs(), fontReady()]).then(function (r) { if (r[1]) cachedFontkit.create(r[1].bytes); }).catch(function () {});
+    // 只先下載元件、讀出字型檔；字型解析留到第一次產生 PDF（解析會讓畫面停住幾秒，不在開公文時做）
+    return Promise.all([loadLibs(), fontReady()]).catch(function () {});
   }
   function render(doc, org, seal, sign) {
     return Promise.all([loadLibs(), fontReady()]).then(function (r) {

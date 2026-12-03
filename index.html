@@ -3066,6 +3066,22 @@ async function gwPost(data) {
   return out;
 }
 function gwBytes(b64) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+/**
+ * 印圖縮小：掃描的關防／簽名章常是好幾千像素，直接放進 PDF 很慢、檔案也大。
+ * 依實際尺寸換算成約 400 dpi（足夠列印）再放入；縮小失敗就用原圖。
+ */
+async function gwShrinkPng(bytes, wMm, hMm) {
+  try {
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const maxW = Math.round(wMm / 25.4 * 400), maxH = Math.round(hMm / 25.4 * 400);
+    const k = Math.min(1, maxW / bmp.width, maxH / bmp.height);
+    if (k >= 0.95) return bytes;
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+    return blob ? new Uint8Array(await blob.arrayBuffer()) : bytes;
+  } catch (e) { return bytes; }
+}
 function gwBlob(bytes) { return new Blob([typeof bytes === 'string' ? gwBytes(bytes) : bytes], { type: 'application/pdf' }); }
 /** 下載 PDF；bytes 可以是 Uint8Array 或 base64 字串 */
 function gwSaveFile(bytes, name) {
@@ -3178,7 +3194,7 @@ function gwBlank(kind) {
 }
 async function gwOpenDoc(param) {
   $('gwErr').innerHTML = ''; GWS.dirty = false; GWS.pv = null; GWS.sealReq = null;
-  gwFontUi(); GWPDF.warm(); // 先在背景載入 PDF 元件與字型
+  gwFontUi(); setTimeout(() => GWPDF.warm(), 1500); // 公文顯示後，再在背景載入 PDF 元件與字型（不拖慢開啟）
   $('gwFs').disabled = true; $('gwBar').innerHTML = ''; $('gwStatus').textContent = '讀取中…';
   try {
     const isNew = /^new-(函|令|公告)$/.test(param);
@@ -3498,9 +3514,12 @@ $('gwPvSeal').addEventListener('click', async () => {
     if (begin.done) out = { sealId: begin.sealId, repeated: true };
     else {
       // 第二段：在這台電腦以標楷體排版並疊印，上傳留存
+      const imgs = await Promise.all([
+        begin.png ? gwShrinkPng(gwBytes(begin.png), begin.place.w, begin.place.h) : null,
+        begin.sign ? gwShrinkPng(gwBytes(begin.sign.png), begin.sign.place.w, begin.sign.place.h) : null]);
       const r = await GWPDF.render(GWS.cur.content, GWS.init.org,
-        begin.png ? Object.assign({ png: gwBytes(begin.png) }, begin.place) : null,
-        begin.sign ? Object.assign({ png: gwBytes(begin.sign.png) }, begin.sign.place) : null);
+        begin.png ? Object.assign({}, begin.place, { png: imgs[0] }) : null,
+        begin.sign ? Object.assign({}, begin.sign.place, { png: imgs[1] }) : null);
       bytes = r.bytes;
       out = await gwPost({ type: 'docSealCommit', id: GWS.cur.id, rev: rev, requestId: GWS.sealReq.key, pdf: GWPDF.toBase64(bytes) });
     }
