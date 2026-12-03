@@ -306,15 +306,16 @@ var GWPDF = (function () {
               pages[a.page].drawImage(img, { x: a.x + mm(seal.x), y: P.height - (a.top + mm(seal.y)) - h, width: w, height: h });
             });
           }
-          // 首長簽名章：署名文字右方 2 毫米、與署名行垂直置中（沒有署名文字就從署名位置、上緣對齊）
+          // 首長簽名章：從署名位置起、上緣對齊；太寬時往左移，右緣對齊正文右緣
           if (sign) {
             if (!lay.signAnchor) throw err('找不到簽名章位置。', 'anchor');
             var mm2 = function (v) { return v / 25.4 * 72; };
             sealP = sealP.then(function () { return pdf.embedPng(sign.png); }).then(function (img) {
               var a = lay.signAnchor, w = mm2(sign.w), h = mm2(sign.h);
-              var dx = sign.x != null && sign.x !== '' ? mm2(sign.x) : mm2(2);
+              var dx = sign.x != null && sign.x !== '' ? mm2(sign.x) : 0;
               var dy = sign.y != null && sign.y !== '' ? mm2(sign.y) : (a.hasText ? (a.lh - h) / 2 : 0);
-              pages[a.page].drawImage(img, { x: a.x + dx, y: P.height - (a.top + dy) - h, width: w, height: h });
+              var x = Math.min(a.x + dx, P.margin + P.content - w); // 右緣不超出正文右緣
+              pages[a.page].drawImage(img, { x: Math.max(P.margin, x), y: P.height - (a.top + dy) - h, width: w, height: h });
             });
           }
           return sealP.then(function () { return pdf.save(); }).then(function (bytes) { return { bytes: bytes, pages: n }; });

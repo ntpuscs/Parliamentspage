@@ -350,15 +350,18 @@ var GW = (function () {
   }
 
   /**
-   * 署名段落（簽名章錨點）。有設定首長簽名章（org.signStamp）時，預留足夠高度並與署名同頁，
-   * 正式版會把簽名章疊在署名文字右方（沒有署名文字就從署名位置起）。
+   * 署名段落（簽名章錨點）。
+   * 首長簽名章比照「桃園市政府及所屬機關章戳刻製範例」：長 10 公分、寬 3 公分，章面已含職稱與簽名（例如「會長 ○○○」）。
+   * 有設定簽名章（org.signStamp）時，署名文字不另外印，改由簽名章蓋在署名位置，並預留高度、與前文同頁。
    */
-  var SIGN_MM = { w: 40, h: 16 };
-  function signBox(org) { return { w: Number(org.signW) || SIGN_MM.w, h: Number(org.signH) || SIGN_MM.h }; }
+  var SIGN_MM = { w: 100, h: 30 };
+  function signBox() { return { w: SIGN_MM.w, h: SIGN_MM.h }; }
   function signPara(org, text, indent, before) {
-    var after = t(text) ? 0 : SIGN_BLANK;
-    if (org.signStamp) after = Math.max(after, mmPt(signBox(org).h) + 6 - LINE[SIZE.sign]);
-    return P(t(text), SIZE.sign, { indent: indent, before: before, after: after, reserve: org.signStamp ? after : 0, tag: 'sign signAnchor' });
+    if (org.signStamp) {
+      var h = mmPt(SIGN_MM.h) + 6;
+      return P('', SIZE.sign, { indent: indent, before: before, lineHeight: h, reserve: 0, tag: 'sign signAnchor' });
+    }
+    return P(t(text), SIZE.sign, { indent: indent, before: before, after: t(text) ? 0 : SIGN_BLANK, tag: 'sign signAnchor' });
   }
   /** 決行註記（例如「依業務分層規定授權秘書處決行」）：署名下方一行，12 點字 */
   function authNote(org, out) {
