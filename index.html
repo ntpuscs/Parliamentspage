@@ -3148,8 +3148,8 @@ async function gwOpenDocs() {
   gwFontUi();
   $('gwDocsErr').textContent = ''; $('gwList').innerHTML = '<div class="sub">讀取中…</div>';
   try {
-    await gwLoadInit(true);
-    GWS.list = (await gwPost({ type: 'docList' })).items;
+    const r = await Promise.all([gwLoadInit(true), gwPost({ type: 'docList' })]); // 同時讀取，少等一次
+    GWS.list = r[1].items;
     gwRenderList();
   } catch (err) { $('gwDocsErr').textContent = err.message; $('gwList').innerHTML = ''; }
 }
@@ -3181,11 +3181,12 @@ async function gwOpenDoc(param) {
   gwFontUi(); GWPDF.warm(); // 先在背景載入 PDF 元件與字型
   $('gwFs').disabled = true; $('gwBar').innerHTML = ''; $('gwStatus').textContent = '讀取中…';
   try {
-    await gwLoadInit(false);
-    if (/^new-(函|令|公告)$/.test(param)) {
+    const isNew = /^new-(函|令|公告)$/.test(param);
+    const got = await Promise.all([gwLoadInit(false), isNew ? null : gwPost({ type: 'docGet', id: param })]); // 設定與公文同時讀取
+    if (isNew) {
       GWS.cur = { id: '', rev: 0, status: '草稿', content: gwBlank(param.slice(4)), createKey: gwNewId(), seals: [] };
     } else {
-      const o = await gwPost({ type: 'docGet', id: param });
+      const o = got[1];
       if (o.agency && o.agency !== GWS.ag) { GWS.ag = o.agency; await gwLoadInit(true); } // 公文屬於另一個可代發的機關
       GWS.cur = { id: o.id, rev: o.rev, status: o.status, sealId: o.sealId, source: o.source, updated: o.updated, updatedBy: o.updatedBy, seals: o.seals || [], request: o.request || null,
         content: Object.assign(gwBlank(o.content.kind || '函'), o.content) };
