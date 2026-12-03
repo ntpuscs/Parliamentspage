@@ -2594,6 +2594,7 @@ function rRoute() {
   if (!o) return ['受索單位', '（選擇受索單位後顯示）', true];
   if (o === '學生議會秘書處') return [o, 'ntpuscs@gmail.com', false];
   if (o === '學生法院書記處') return [o, 'ntpucourt@gmail.com', true];
+  if (o === '學生會選委會') return [o, 'ntpu.vote@gmail.com', true];
   return [o, 'ntpusu@gm.ntpu.edu.tw', true];
 }
 function drawRTo() { const r = rRoute(); $('rTo').innerHTML = sendToHtml(r[0], r[1], r[2], val('rMail')); }
