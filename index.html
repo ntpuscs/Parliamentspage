@@ -754,111 +754,16 @@ header{padding-top:40px}
   </form>
 </div>
 
-<!-- 議案進度（會內系統・秘書處） -->
-<div class="wrap" id="viewProg" hidden>
+<!-- 系統設定（會內系統右上角・只限系統管理帳號） -->
+<div class="wrap" id="viewCfg" hidden>
   <header>
     <div class="topbar">
       <div class="school">國立臺北大學三峽校區學生議會　會內系統</div>
       <div class="topbtns"><a class="secbtn" href="#member">返回會內系統</a></div>
     </div>
-    <h1>議案進度</h1>
+    <h1>系統設定</h1>
   </header>
-  <section class="agenda" id="secProg">
-        <p class="hint" style="font-size:15px">更新議案的目前關卡、狀態、審查單位與最新說明，存檔後議案查詢約 1 分鐘內更新。</p>
-    <div class="pgtools">
-      <div class="fld" style="flex:1;min-width:220px"><label for="pgQ">搜尋議案</label><input class="in" id="pgQ" type="search" placeholder="編號或案名，例如 27-005" autocomplete="off"></div>
-      <label class="cfgchk"><input type="checkbox" id="pgOpen" checked> 只顯示審查中</label>
-    </div>
-    <p class="msg" id="pgMsg" role="status"></p>
-    <form class="pgedit" id="pgForm" hidden novalidate>
-      <div class="full"><div style="font-size:13px;color:var(--muted)" id="pgId"></div><div style="font-size:20px;font-weight:700;line-height:1.4" id="pgTitle"></div></div>
-      <div class="fld"><label for="pgStage">目前關卡</label><select class="in" id="pgStage"></select></div>
-      <div class="fld"><label for="pgStatus">狀態</label><select class="in" id="pgStatus"><option>審查中</option><option>已通過</option><option>已退回</option><option>已撤案</option></select></div>
-      <div class="fld"><label for="pgCom">審查單位</label><input class="in" id="pgCom" list="pgComList" maxlength="40" autocomplete="off" placeholder="例如：法制委員會"><datalist id="pgComList"><option>程序委員會</option><option>法制委員會</option><option>財務委員會</option><option>文務委員會</option></datalist></div>
-      <div class="fld full"><label for="pgNote">最新說明</label><input class="in" id="pgNote" maxlength="300" autocomplete="off" placeholder="例如：12/10 第 5 次常會一讀通過，交付法制委員會審查"></div>
-      <div class="full pgquick" id="pgQuick"></div>
-      <div class="btnrow"><button type="submit" class="primary" id="pgSave" style="margin-top:0">儲存進度</button><button type="button" class="secbtn" id="pgCancel">取消</button></div>
-    </form>
-    <ul class="pglist" id="pgList"></ul>
-  </section>
-</div>
-
-<!-- 秘書處：議程草擬系統 -->
-<div class="wrap" id="viewSec" hidden>
-  <header>
-    <div class="topbar">
-      <div class="school">國立臺北大學三峽校區學生議會　會內系統</div>
-      <div class="topbtns">
-        <a class="secbtn" href="#member">返回會內系統</a>
-      </div>
-    </div>
-    <h1>議事作業</h1>
-  </header>
-  <!-- 後台選單：一次只顯示一項功能，記得上次停在哪一項 -->
-  <nav class="sectabs" role="tablist" aria-label="議事作業功能">
-    <button type="button" role="tab" id="stab-agenda" aria-controls="secAgenda" data-st="agenda"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>議程與會議記錄</button>
-    <button type="button" role="tab" id="stab-meet" aria-controls="secMeet" data-st="meet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>會議期程</button>
-    <button type="button" role="tab" id="stab-photo" aria-controls="secPhoto" data-st="photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4.5 21c1-4 4-6 7.5-6s6.5 2 7.5 6"/></svg>議員照片裁切</button>
-    <button type="button" role="tab" id="stab-cfg" aria-controls="secCfg" data-st="cfg" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>系統設定</button>
-  </nav>
-
-  <section class="agenda sectab" id="secAgenda" role="tabpanel" aria-labelledby="stab-agenda">
-    <h2 style="font-size:30px;font-weight:700">議程與會議記錄草擬</h2>
-    <p class="hint" style="font-size:15px;margin-top:-4px">分別輸入報告事項與討論事項的議案編號，一次產生議程與會議記錄草稿。</p>
-    <label for="agReport">報告事項　議案編號</label>
-    <input id="agReport" type="text" placeholder="例如：27-001、27-002（沒有就留空）" autocomplete="off">
-    <label for="agDisc" style="margin-top:8px">討論事項　議案編號</label>
-    <input id="agDisc" type="text" placeholder="例如：27-003、27-004" autocomplete="off">
-    <p class="hint">用頓號、逗號或空格分開，依輸入的順序排列。編號可以省略前綴，打 27-001 即可。</p>
-    <fieldset class="secopt">
-      <legend>本次會議要列入的項目（預設全部列入，該次沒有就取消勾選）</legend>
-      <label><input type="checkbox" id="agSec_chair" checked> 主席致詞</label>
-      <label><input type="checkbox" id="agSec_report" checked> 報告事項（含確認前次會議紀錄）</label>
-      <label><input type="checkbox" id="agSec_qa" checked> 答問時段</label>
-      <label><input type="checkbox" id="agSec_disc" checked> 討論事項</label>
-      <label><input type="checkbox" id="agSec_query" checked> 會務質詢</label>
-      <label><input type="checkbox" id="agSec_motion" checked> 臨時動議</label>
-    </fieldset>
-    <div class="btnrow"><button type="button" class="primary" id="agMake" style="margin-top:4px">產生議程與會議記錄</button></div>
-    <p class="msg" id="agMsg" role="status"></p>
-
-    <label for="agOut" style="margin-top:8px">議程草稿（可直接修改）</label>
-    <textarea id="agOut" spellcheck="false"></textarea>
-    <div class="btnrow">
-      <button type="button" class="secbtn" id="agCopy">複製議程</button>
-      <button type="button" class="secbtn" id="agDown">下載議程</button>
-    </div>
-
-    <label for="mnOut" style="margin-top:24px">會議記錄草稿（可直接修改）</label>
-    <textarea id="mnOut" spellcheck="false"></textarea>
-    <div class="btnrow">
-      <button type="button" class="secbtn" id="mnCopy">複製會議記錄</button>
-      <button type="button" class="secbtn" id="mnDown">下載會議記錄</button>
-    </div>
-  </section>
-
-  <section class="agenda sectab" id="secMeet" role="tabpanel" aria-labelledby="stab-meet" hidden>
-    <h2 id="mtT" style="font-size:30px;font-weight:700">會議期程管理</h2>
-    <p class="hint" style="font-size:15px">新增的會議會立即出現在首頁的「會議期程」月曆（最多約 1 分鐘）。</p>
-    <form id="mtForm" class="fgrid" style="padding-top:8px;gap:20px 24px" novalidate>
-      <div class="fld"><label for="mtDate">日期 <span class="req">*</span></label><input class="in" id="mtDate" type="date"></div>
-      <div class="fld"><label for="mtStart">開始時間</label><input class="in" id="mtStart" type="time"></div>
-      <div class="fld"><label for="mtEnd">結束時間</label><input class="in" id="mtEnd" type="time"></div>
-      <div class="fld"><label for="mtType">類型 <span class="req">*</span></label><select class="in" id="mtType"><option value="">請選擇</option><option>常會</option><option>臨時會</option><option>委員會</option><option>其他</option></select></div>
-      <div class="fld" style="grid-column:1/-1"><label for="mtName">會議名稱 <span class="req">*</span></label><input class="in" id="mtName" maxlength="60" placeholder="例如：第 27 屆第 4 次常會" autocomplete="off"></div>
-      <div class="fld" style="grid-column:1/-1"><label for="mtPlace">地點</label><input class="in" id="mtPlace" maxlength="60" placeholder="例如：學生自治會聯合辦公室" autocomplete="off"></div>
-      <div class="fld" style="grid-column:1/-1"><label for="mtNote">備註</label><input class="in" id="mtNote" maxlength="200" placeholder="例如：開放旁聽、線上同步直播" autocomplete="off"></div>
-      <div style="grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap"><button type="submit" class="primary" id="mtSend" style="margin-top:0">新增到月曆</button><button type="button" class="secbtn" id="mtCancel" hidden>取消修改</button></div>
-    </form>
-    <p class="msg" id="mtMsg" role="status"></p>
-    <div style="font-size:16px;font-weight:700;margin-top:8px">即將舉行的會議</div>
-    <ul class="mlist" id="mtList"></ul>
-    <button type="button" class="more" id="mtPast" style="align-self:flex-start">顯示過去的會議</button>
-  </section>
-
-
-  <section class="agenda sectab" id="secCfg" role="tabpanel" aria-labelledby="stab-cfg" hidden>
-    <h2 style="font-size:30px;font-weight:700">系統設定</h2>
+  <section class="agenda" id="secCfg">
     <p class="hint" style="font-size:15px">原本要到試算表裡改的設定集中在這裡。只有「系統管理帳號」看得到這一頁；每次修改都會記在試算表「設定修改紀錄」。</p>
     <p class="msg" id="cfgMsg" role="status"></p>
 
@@ -934,6 +839,110 @@ header{padding-top:40px}
       </form>
     </div>
   </section>
+</div>
+
+<!-- 議案進度（會內系統・秘書處） -->
+<div class="wrap" id="viewProg" hidden>
+  <header>
+    <div class="topbar">
+      <div class="school">國立臺北大學三峽校區學生議會　會內系統</div>
+      <div class="topbtns"><a class="secbtn" href="#member">返回會內系統</a></div>
+    </div>
+    <h1>議案進度</h1>
+  </header>
+  <section class="agenda" id="secProg">
+        <p class="hint" style="font-size:15px">更新議案的目前關卡、狀態、審查單位與最新說明，存檔後議案查詢約 1 分鐘內更新。</p>
+    <div class="pgtools">
+      <div class="fld" style="flex:1;min-width:220px"><label for="pgQ">搜尋議案</label><input class="in" id="pgQ" type="search" placeholder="編號或案名，例如 27-005" autocomplete="off"></div>
+      <label class="cfgchk"><input type="checkbox" id="pgOpen" checked> 只顯示審查中</label>
+    </div>
+    <p class="msg" id="pgMsg" role="status"></p>
+    <form class="pgedit" id="pgForm" hidden novalidate>
+      <div class="full"><div style="font-size:13px;color:var(--muted)" id="pgId"></div><div style="font-size:20px;font-weight:700;line-height:1.4" id="pgTitle"></div></div>
+      <div class="fld"><label for="pgStage">目前關卡</label><select class="in" id="pgStage"></select></div>
+      <div class="fld"><label for="pgStatus">狀態</label><select class="in" id="pgStatus"><option>審查中</option><option>已通過</option><option>已退回</option><option>已撤案</option></select></div>
+      <div class="fld"><label for="pgCom">審查單位</label><input class="in" id="pgCom" list="pgComList" maxlength="40" autocomplete="off" placeholder="例如：法制委員會"><datalist id="pgComList"><option>程序委員會</option><option>法制委員會</option><option>財務委員會</option><option>文務委員會</option></datalist></div>
+      <div class="fld full"><label for="pgNote">最新說明</label><input class="in" id="pgNote" maxlength="300" autocomplete="off" placeholder="例如：12/10 第 5 次常會一讀通過，交付法制委員會審查"></div>
+      <div class="full pgquick" id="pgQuick"></div>
+      <div class="btnrow"><button type="submit" class="primary" id="pgSave" style="margin-top:0">儲存進度</button><button type="button" class="secbtn" id="pgCancel">取消</button></div>
+    </form>
+    <ul class="pglist" id="pgList"></ul>
+  </section>
+</div>
+
+<!-- 秘書處：議程草擬系統 -->
+<div class="wrap" id="viewSec" hidden>
+  <header>
+    <div class="topbar">
+      <div class="school">國立臺北大學三峽校區學生議會　會內系統</div>
+      <div class="topbtns">
+        <a class="secbtn" href="#member">返回會內系統</a>
+      </div>
+    </div>
+    <h1>議事作業</h1>
+  </header>
+  <!-- 後台選單：一次只顯示一項功能，記得上次停在哪一項 -->
+  <nav class="sectabs" role="tablist" aria-label="議事作業功能">
+    <button type="button" role="tab" id="stab-agenda" aria-controls="secAgenda" data-st="agenda"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>議程與會議記錄</button>
+    <button type="button" role="tab" id="stab-meet" aria-controls="secMeet" data-st="meet"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>會議期程</button>
+    <button type="button" role="tab" id="stab-photo" aria-controls="secPhoto" data-st="photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="4"/><path d="M4.5 21c1-4 4-6 7.5-6s6.5 2 7.5 6"/></svg>議員照片裁切</button>
+  </nav>
+
+  <section class="agenda sectab" id="secAgenda" role="tabpanel" aria-labelledby="stab-agenda">
+    <h2 style="font-size:30px;font-weight:700">議程與會議記錄草擬</h2>
+    <p class="hint" style="font-size:15px;margin-top:-4px">分別輸入報告事項與討論事項的議案編號，一次產生議程與會議記錄草稿。</p>
+    <label for="agReport">報告事項　議案編號</label>
+    <input id="agReport" type="text" placeholder="例如：27-001、27-002（沒有就留空）" autocomplete="off">
+    <label for="agDisc" style="margin-top:8px">討論事項　議案編號</label>
+    <input id="agDisc" type="text" placeholder="例如：27-003、27-004" autocomplete="off">
+    <p class="hint">用頓號、逗號或空格分開，依輸入的順序排列。編號可以省略前綴，打 27-001 即可。</p>
+    <fieldset class="secopt">
+      <legend>本次會議要列入的項目（預設全部列入，該次沒有就取消勾選）</legend>
+      <label><input type="checkbox" id="agSec_chair" checked> 主席致詞</label>
+      <label><input type="checkbox" id="agSec_report" checked> 報告事項（含確認前次會議紀錄）</label>
+      <label><input type="checkbox" id="agSec_qa" checked> 答問時段</label>
+      <label><input type="checkbox" id="agSec_disc" checked> 討論事項</label>
+      <label><input type="checkbox" id="agSec_query" checked> 會務質詢</label>
+      <label><input type="checkbox" id="agSec_motion" checked> 臨時動議</label>
+    </fieldset>
+    <div class="btnrow"><button type="button" class="primary" id="agMake" style="margin-top:4px">產生議程與會議記錄</button></div>
+    <p class="msg" id="agMsg" role="status"></p>
+
+    <label for="agOut" style="margin-top:8px">議程草稿（可直接修改）</label>
+    <textarea id="agOut" spellcheck="false"></textarea>
+    <div class="btnrow">
+      <button type="button" class="secbtn" id="agCopy">複製議程</button>
+      <button type="button" class="secbtn" id="agDown">下載議程</button>
+    </div>
+
+    <label for="mnOut" style="margin-top:24px">會議記錄草稿（可直接修改）</label>
+    <textarea id="mnOut" spellcheck="false"></textarea>
+    <div class="btnrow">
+      <button type="button" class="secbtn" id="mnCopy">複製會議記錄</button>
+      <button type="button" class="secbtn" id="mnDown">下載會議記錄</button>
+    </div>
+  </section>
+
+  <section class="agenda sectab" id="secMeet" role="tabpanel" aria-labelledby="stab-meet" hidden>
+    <h2 id="mtT" style="font-size:30px;font-weight:700">會議期程管理</h2>
+    <p class="hint" style="font-size:15px">新增的會議會立即出現在首頁的「會議期程」月曆（最多約 1 分鐘）。</p>
+    <form id="mtForm" class="fgrid" style="padding-top:8px;gap:20px 24px" novalidate>
+      <div class="fld"><label for="mtDate">日期 <span class="req">*</span></label><input class="in" id="mtDate" type="date"></div>
+      <div class="fld"><label for="mtStart">開始時間</label><input class="in" id="mtStart" type="time"></div>
+      <div class="fld"><label for="mtEnd">結束時間</label><input class="in" id="mtEnd" type="time"></div>
+      <div class="fld"><label for="mtType">類型 <span class="req">*</span></label><select class="in" id="mtType"><option value="">請選擇</option><option>常會</option><option>臨時會</option><option>委員會</option><option>其他</option></select></div>
+      <div class="fld" style="grid-column:1/-1"><label for="mtName">會議名稱 <span class="req">*</span></label><input class="in" id="mtName" maxlength="60" placeholder="例如：第 27 屆第 4 次常會" autocomplete="off"></div>
+      <div class="fld" style="grid-column:1/-1"><label for="mtPlace">地點</label><input class="in" id="mtPlace" maxlength="60" placeholder="例如：學生自治會聯合辦公室" autocomplete="off"></div>
+      <div class="fld" style="grid-column:1/-1"><label for="mtNote">備註</label><input class="in" id="mtNote" maxlength="200" placeholder="例如：開放旁聽、線上同步直播" autocomplete="off"></div>
+      <div style="grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap"><button type="submit" class="primary" id="mtSend" style="margin-top:0">新增到月曆</button><button type="button" class="secbtn" id="mtCancel" hidden>取消修改</button></div>
+    </form>
+    <p class="msg" id="mtMsg" role="status"></p>
+    <div style="font-size:16px;font-weight:700;margin-top:8px">即將舉行的會議</div>
+    <ul class="mlist" id="mtList"></ul>
+    <button type="button" class="more" id="mtPast" style="align-self:flex-start">顯示過去的會議</button>
+  </section>
+
+
 
   <section class="agenda sectab" id="secPhoto" role="tabpanel" aria-labelledby="stab-photo" hidden>
     <h2 id="phT" style="font-size:30px;font-weight:700">議員照片裁切</h2>
@@ -1046,7 +1055,7 @@ header{padding-top:40px}
   <header>
     <div class="topbar">
       <div class="school">國立臺北大學三峽校區學生議會　會內系統</div>
-      <div class="topbtns"><span class="who" id="mWho"></span><a class="secbtn" href="#">返回首頁</a><button type="button" class="secbtn" id="mLogout">登出</button></div>
+      <div class="topbtns"><span class="who" id="mWho"></span><a class="secbtn" href="#cfg" id="mCfg" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>系統設定</a><a class="secbtn" href="#">返回首頁</a><button type="button" class="secbtn" id="mLogout">登出</button></div>
     </div>
     <h1>會內系統</h1>
     <p class="intro">議員與學生會成員專用。送出的資料會登錄至議會秘書處，部分項目會自動寄信給受文單位。</p>
@@ -1085,7 +1094,7 @@ header{padding-top:40px}
     </a>
     <a class="card" href="#sec" data-roles="秘書處">
       <span class="ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h5M7 17h8"/></svg></span>
-      <span><span class="k">議會秘書處</span><h2>議事作業</h2><p>草擬議程與會議記錄、管理會議期程、裁切議員照片；系統管理帳號另有系統設定。</p></span>
+      <span><span class="k">議會秘書處</span><h2>議事作業</h2><p>草擬議程與會議記錄、管理會議期程、裁切議員照片。</p></span>
       <span class="go">進入議事作業<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
     </a>
     <a class="card" href="#prog" data-roles="秘書處">
@@ -2330,7 +2339,7 @@ wireOut('mnCopy', 'mnDown', 'mnOut', '會議記錄.txt', '已複製會議記錄�
 load();
 
 /* ====== 頁面切換（網址 #bills、#proposal、#request、#invite、#sec） ====== */
-const views = { home: $('viewHome'), reply: $('viewReply'), mlogin: $('viewMLogin'), member: $('viewMember'), pub: $('viewPublic'), login: $('viewLogin'), sec: $('viewSec'), prog: $('viewProg'),
+const views = { home: $('viewHome'), reply: $('viewReply'), mlogin: $('viewMLogin'), member: $('viewMember'), pub: $('viewPublic'), login: $('viewLogin'), sec: $('viewSec'), prog: $('viewProg'), cfg: $('viewCfg'),
   proposal: $('viewProposal'), suggest: $('viewSuggest'), request: $('viewRequest'), invite: $('viewInvite'), petition: $('viewPetition'), proposer: $('viewProposer'), bill: $('viewBill'), docs: $('viewDocs'), doc: $('viewDoc'), history: $('viewHistory') };
 function show(name) {
   Object.keys(views).forEach((k) => { views[k].hidden = k !== name; });
@@ -2355,7 +2364,9 @@ function show(name) {
   if (name === 'pub' || name === 'proposer' || name === 'bill') loadPeople();
   if (name === 'history') { renderHistory(); loadHistory(); document.title = '歷史議案｜國立臺北大學三峽校區學生議會'; }
   if (name !== 'proposer' && name !== 'bill' && name !== 'history') document.title = '國立臺北大學三峽校區學生議會';
-  if (name === 'sec') { loadMeetings(true); cfgProbe(); }
+  if (name === 'sec') loadMeetings(true);
+  if (name === 'cfg') cfgOpen();
+  if (name === 'member') cfgMemberBtn();
   if (name === 'prog') pgRender();
   if (name === 'docs') gwOpenDocs();
   if (name === 'reply') { $('rpMsg').hidden = true; RP.open = null; RP.replying = null; loadReplies(); }
@@ -2417,7 +2428,7 @@ function route() {
     memberNote = '您的帳號身分（' + (getRole() || '未設定') + '）不能使用這項功能。'; go('member'); return;
   }
   // 議事作業：在會內系統裡，只限秘書處身分；用會內登入換一組議事作業通行碼，不用再輸入帳密
-  if (h === 'sec' || h === 'prog') {
+  if (h === 'sec' || h === 'prog' || h === 'cfg') {
     if (!isMember()) { setAuthed(''); afterLogin = h; show('mlogin'); return; }
     if (getRole() !== '秘書處') { setAuthed(''); memberNote = '您的帳號身分（' + (getRole() || '未設定') + '）不能使用這項功能。'; go('member'); return; }
     if (!isAuthed()) {
@@ -2426,11 +2437,11 @@ function route() {
       postForm({ type: 'secLogin', memberToken: getTok() }, '-')
         .then((out) => { if (out.token) setAuthed(out.token); })
         .catch((e) => { memberNote = e.message; })
-        .finally(() => { secAuto = false; const now = location.hash.replace(/^#\/?/, ''); if (now === 'sec' || now === 'prog') { if (isAuthed()) show(now); else go('member'); } });
+        .finally(() => { secAuto = false; const now = location.hash.replace(/^#\/?/, ''); if (now === 'sec' || now === 'prog' || now === 'cfg') { if (isAuthed()) show(now); else go('member'); } });
       return;
     }
   }
-  const map = { '': 'home', bills: 'pub', history: 'history', member: 'member', reply: 'reply', proposal: 'proposal', suggest: 'suggest', request: 'request', invite: 'invite', docs: 'docs', petition: 'petition', sec: 'sec', prog: 'prog' };
+  const map = { '': 'home', bills: 'pub', history: 'history', member: 'member', reply: 'reply', proposal: 'proposal', suggest: 'suggest', request: 'request', invite: 'invite', docs: 'docs', petition: 'petition', sec: 'sec', prog: 'prog', cfg: 'cfg' };
   show(map[h] || 'home');
 }
 const go = (h) => { if (location.hash === '#' + h) route(); else location.hash = h; };
@@ -3083,7 +3094,7 @@ $('mtList').addEventListener('click', async (e) => {
 });
 
 /* ====== 秘書處後台選單 ====== */
-const SEC_TABS = ['agenda', 'meet', 'photo', 'cfg'];
+const SEC_TABS = ['agenda', 'meet', 'photo'];
 function secTab(k, focus) {
   if (SEC_TABS.indexOf(k) === -1 || $('stab-' + k).hidden) k = 'agenda';
   SEC_TABS.forEach((t) => {
@@ -3156,20 +3167,32 @@ const CFG = { data: null, probed: '', acc: null, cl: null };
 const cfgMsg = (t) => { $('cfgMsg').textContent = t; };
 async function cfgPost(data) {
   try { return await secPost(data); }
-  catch (e) { if (/重新登入/.test(e.message)) { setAuthed(''); setTimeout(() => go('sec'), 1200); } throw e; }
+  catch (e) { if (/重新登入/.test(e.message)) { setAuthed(''); setTimeout(() => route(), 1200); } throw e; }
 }
-/** 進入秘書處後台時查一次是否為系統管理帳號；是才顯示「系統設定」分頁 */
+/** 查一次是否為系統管理帳號（同一組通行碼只查一次）；回傳 true／false */
 async function cfgProbe(force) {
-  if (!force && CFG.probed === secTok()) return;
+  if (!force && CFG.probed === secTok()) return !!CFG.data;
   CFG.probed = secTok();
   let out = null;
   try { out = await secPost({ type: 'cfgGet' }); } catch (e) { out = null; }
-  const ok = !!(out && out.ok);
-  $('stab-cfg').hidden = !ok;
-  if (!ok) { if (!$('secCfg').hidden) secTab('agenda'); return; }
-  CFG.data = out; cfgRender();
-  let saved = ''; try { saved = sessionStorage.getItem('secTab') || ''; } catch (e) {}
-  if (saved === 'cfg') secTab('cfg');
+  CFG.data = out && out.ok ? out : null;
+  $('mCfg').hidden = !CFG.data;
+  if (CFG.data) cfgRender();
+  return !!CFG.data;
+}
+/** 會內系統右上角的「系統設定」：秘書處帳號才去查，系統管理帳號才顯示 */
+async function cfgMemberBtn() {
+  if (getRole() !== '秘書處') { $('mCfg').hidden = true; return; }
+  if (!isAuthed()) {
+    try { const out = await postForm({ type: 'secLogin', memberToken: getTok() }, '-'); if (out.token) setAuthed(out.token); } catch (e) { return; }
+  }
+  cfgProbe();
+}
+async function cfgOpen() {
+  cfgMsg('讀取中…');
+  const ok = await cfgProbe(true);
+  if (!ok) { memberNote = '您的帳號不是系統管理帳號，不能使用系統設定。'; go('member'); return; }
+  cfgMsg('');
 }
 async function cfgReload(msg) { CFG.probed = ''; await cfgProbe(true); if (msg) cfgMsg(msg); }
 function cfgRender() {
