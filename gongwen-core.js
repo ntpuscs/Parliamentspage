@@ -352,14 +352,14 @@ var GW = (function () {
   /**
    * 署名段落（簽名章錨點）。
    * 首長簽名章比照「桃園市政府及所屬機關章戳刻製範例」：長 10 公分、寬 3 公分，章面已含職稱與簽名（例如「會長 ○○○」）。
-   * 有設定簽名章（org.signStamp）時，署名文字不另外印，改由簽名章蓋在署名位置，並預留高度、與前文同頁。
+   * 有設定簽名章（org.signStamp）時，署名文字不另外印，改由簽名章靠左（正文左緣）蓋上，並預留高度、與前文同頁。
    */
   var SIGN_MM = { w: 100, h: 30 };
   function signBox() { return { w: SIGN_MM.w, h: SIGN_MM.h }; }
   function signPara(org, text, indent, before) {
     if (org.signStamp) {
       var h = mmPt(SIGN_MM.h) + 6;
-      return P('', SIZE.sign, { indent: indent, before: before, lineHeight: h, reserve: 0, tag: 'sign signAnchor' });
+      return P('', SIZE.sign, { indent: 0, before: before, lineHeight: h, reserve: 0, tag: 'sign signAnchor' }); // 簽名章靠左（正文左緣）
     }
     return P(t(text), SIZE.sign, { indent: indent, before: before, after: t(text) ? 0 : SIGN_BLANK, tag: 'sign signAnchor' });
   }
