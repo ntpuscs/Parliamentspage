@@ -516,6 +516,11 @@ del{text-decoration:line-through;text-decoration-color:var(--red);background:var
 .fold-2 .fold-t{font-family:var(--serif);font-weight:900;font-size:26px;letter-spacing:.04em}
 /* 各系學會法規：系學會名稱較長，標題與按鈕縮小一級 */
 .fold-dept .fold-t{font-size:21px;letter-spacing:.02em}
+.col-sec{margin-top:28px}
+.col-sec:first-child{margin-top:0}
+.col-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;padding:0 0 10px}
+.col-head h2{margin:0;font-size:15px;font-weight:700;letter-spacing:.16em;color:var(--red)}
+.col-head .muted{font-size:13px}
 .fold-dept .fold-sum{padding:14px 0}
 .dept-pills .pill{min-height:38px;padding:0 14px;font-size:14px}
 @media (max-width:640px){
@@ -897,12 +902,31 @@ document.addEventListener('toggle', (e) => {
   if (!d.matches || !d.matches('details.fold[data-fold]')) return;
   if (!/scope=(common|sanxia)/.test(location.hash)) { const st = foldState(); st[d.dataset.fold] = d.open; try { sessionStorage.setItem(FOLD_KEY, JSON.stringify(st)); } catch (er) {} }
 }, true);
+// 臺北大學各學院與學系（用系學會名稱裡的關鍵字判斷所屬學院）
+const COLLEGES = [
+  ['法律學院', ['法律']],
+  ['商學院', ['會計', '企業管理', '企管', '金融', '合作經營', '統計', '休閒運動', '休運']],
+  ['公共事務學院', ['公共行政', '公行', '行政', '財政', '不動產', '城鄉', '不動']],
+  ['社會科學學院', ['經濟', '社會工作', '社工', '社會']],
+  ['人文學院', ['中國文學', '中文', '應用外語', '應外', '外語', '歷史']],
+  ['電機資訊學院', ['電機', '資訊工程', '資工', '通訊']],
+];
+function collegeOf(name) {
+  const n = String(name || '');
+  const hit = COLLEGES.find(([, keys]) => keys.some((k) => n.indexOf(k) >= 0));
+  return hit ? hit[0] : '其他';
+}
 function renderDept(params) {
   const all = state.data.laws.filter((l) => l.region === REGION_DEPT);
   const cur = all.filter((l) => !isRepealed(l));
   const names = [...new Set(cur.map((l) => l.agency || '系學會未填'))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
   const pickD = params.get('d');
   const sel = names.indexOf(pickD) >= 0 ? pickD : '';
+  // 依學院篩選：學院由系學會名稱判斷（判斷不出來的歸「其他」）
+  const colOf = (nm) => collegeOf(nm);
+  const cols = COLLEGES.map((c) => c[0]).concat(['其他']).filter((c) => names.some((nm) => colOf(nm) === c));
+  const pickC = params.get('c');
+  const selC = sel ? colOf(sel) : (cols.indexOf(pickC) >= 0 ? pickC : '');
   const rows = (arr) => `<ol class="lawlist">${arr.map((l, i) => `
       <li><span class="no">${String(i + 1).padStart(2, '0')}</span>
       <a class="name" href="#/law/${encodeURIComponent(l.id)}">${esc(dispName(l))}</a>
@@ -914,15 +938,22 @@ function renderDept(params) {
   }).join('');
   const folds = foldState();
   const tierTags = (arr) => LEVELS.concat(['']).map((lv) => { const n = arr.filter((l) => (levelOf(l) || '') === lv).length; return n ? `<span>${lv || '位階未設定'} ${n} 部</span>` : ''; }).join('');
-  const shown = sel ? [sel] : names;
+  const shown = sel ? [sel] : names.filter((nm) => !selC || colOf(nm) === selC);
   const defOpen = false; // 預設收起，點系學會名稱展開；用上方按鈕只看單一系學會時才直接展開
-  const groups = shown.map((nm) => {
+  const deptFold = (nm) => {
     const arr = cur.filter((l) => (l.agency || '系學會未填') === nm);
     const k = 'dept:' + nm;
     const open = sel ? true : (k in folds ? folds[k] : defOpen);
     return `<details class="fold fold-2 fold-dept" data-fold="${esc(k)}"${open ? ' open' : ''}>
       <summary class="fold-sum"><span class="fold-main"><span class="fold-t" role="heading" aria-level="2">${esc(nm)}</span><span class="fold-tags">${tierTags(arr)}</span></span><span class="fold-n">共 ${arr.length} 部</span><span class="fold-ic" aria-hidden="true"></span></summary>
       <div class="fold-body">${list(arr)}</div></details>`;
+  };
+  // 「全部」時依學院分段；選了學院或單一系學會時只列該範圍
+  const groups = (selC ? [selC] : cols).map((c) => {
+    const ds = shown.filter((nm) => colOf(nm) === c);
+    if (!ds.length) return '';
+    const n = cur.filter((l) => ds.indexOf(l.agency || '系學會未填') >= 0).length;
+    return `<div class="col-sec"><div class="col-head"><h2>${esc(c)}</h2><span class="muted">${ds.length} 個系學會・${n} 部</span></div>${ds.map(deptFold).join('')}</div>`;
   }).join('');
   const repN = all.length - cur.length;
   document.title = '各系學會法規｜三峽校區法規資料庫';
@@ -931,7 +962,8 @@ function renderDept(params) {
       <div class="eyebrow">DEPARTMENT ASSOCIATIONS</div>
       <h1 class="serif dept-h1" style="margin:0;font-size:clamp(30px,4.4vw,44px);font-weight:900">各系學會法規</h1>
       <p class="muted" style="margin:0;max-width:44em;line-height:1.8">學生議會協助各系學會彙整的自治法規，由學生議會代為錄入。條文以各系學會正式公布的版本為準，有疑問請洽該系學會。</p>
-      ${names.length > 1 ? `<div class="pills dept-pills" role="group" aria-label="選擇系學會"><a class="pill ${sel ? '' : 'on'}" href="#/dept">全部（${names.length}）</a>${names.map((nm) => `<a class="pill ${sel === nm ? 'on' : ''}" href="#/dept?d=${encodeURIComponent(nm)}">${esc(nm)}</a>`).join('')}</div>` : ''}
+      ${cols.length > 1 || sel ? `<div class="pills dept-pills" role="group" aria-label="依學院篩選"><a class="pill ${selC ? '' : 'on'}" href="#/dept">全部</a>${cols.map((c) => `<a class="pill ${selC === c ? 'on' : ''}" href="#/dept?c=${encodeURIComponent(c)}">${esc(c)}</a>`).join('')}</div>` : ''}
+      ${sel ? `<div class="muted" style="font-size:15px">目前只顯示「${esc(sel)}」・<a href="#/dept?c=${encodeURIComponent(selC)}">看${esc(selC)}全部系學會</a></div>` : ''}
     </section>
     <section class="sec wrap" style="padding-top:12px">${groups || '<div class="empty">目前還沒有收錄系學會法規。學生議會正協助各系學會彙整中。</div>'}
       ${repN ? `<p class="muted" style="margin:24px 0 0">另有已廢止的系學會法規 ${repN} 部，收錄於 <a href="#/repealed">廢止法規</a>。</p>` : ''}</section>`);
