@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>國立臺北大學學生自治會 跨校區及三峽校區法規資料庫</title>
-<meta name="description" content="國立臺北大學學生自治會 跨校區及三峽校區法規資料庫：查詢跨校區及三峽校區自治法規全文、沿革與條文。">
+<title>國立臺北大學學生自治會 三峽校區法規資料庫</title>
+<meta name="description" content="國立臺北大學學生自治會 三峽校區法規資料庫：查詢三峽校區適用的自治法規（含跨校區共通性法規）全文、沿革與條文。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='8' fill='%23A8322D'/%3E%3Crect x='13' y='13' width='5' height='38' fill='%23FFFFFF'/%3E%3Crect x='25' y='13' width='26' height='5' fill='%23FFFFFF'/%3E%3Crect x='31' y='29.5' width='20' height='5' fill='%23FFFFFF'/%3E%3Crect x='37' y='46' width='14' height='5' fill='%23FFFFFF'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#FAFAF8">
 <script>
@@ -60,6 +60,8 @@ mark{background:var(--hl);color:var(--ink);font-weight:700;padding:0 2px;border-
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 
 /* header */
+/* 有 hidden 屬性的元素一律隱藏（.field 等設了 display 的元素也一樣） */
+[hidden]{display:none !important}
 .topbar{background:var(--tint);border-bottom:1px solid var(--stone);font-size:14px}
 .topbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}
 .topbar a{display:inline-flex;align-items:center;gap:6px;min-height:40px;text-decoration:none;color:var(--ink2);font-weight:500}
@@ -78,7 +80,7 @@ mark{background:var(--hl);color:var(--ink);font-weight:700;padding:0 2px;border-
 .site-nav{align-items:center}
 .site-nav a.admin-btn{margin-left:8px;padding:0 16px;min-height:40px;border-radius:4px;background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:700}
 .site-nav a.admin-btn:hover{background:var(--ink-hover);color:var(--paper)}
-.admin-btn .sm{display:none}
+.admin-btn .sm,.site-nav .sm{display:none}
 .demo-bar{background:var(--ink);color:var(--paper);font-size:14px;text-align:center;padding:8px 16px}
 .stale-bar{background:var(--warn-bg);color:var(--ink);font-size:15px;text-align:center;padding:10px 16px;border-bottom:1px solid var(--warn-line);line-height:1.7}
 .stale-bar button{margin-left:10px;min-height:36px;padding:0 14px;border:1.5px solid var(--ink);border-radius:4px;background:transparent;cursor:pointer;font-weight:700}
@@ -460,6 +462,8 @@ del{text-decoration:line-through;text-decoration-color:var(--red);background:var
   .site-nav a{padding:10px 8px;font-size:14.5px}
   .site-nav a.admin-btn{margin-left:4px;padding:0 10px}
   .admin-btn .lg{display:none}.admin-btn .sm{display:inline}
+  .site-nav a .lg:has(+ .sm){display:none}.site-nav .sm{display:inline}
+  .site-nav{flex-wrap:nowrap}
   .hero{padding-top:48px;padding-bottom:36px}
   .amain{padding:28px 16px 48px}
   .art-no{flex-basis:100%;flex-direction:row;align-items:center;gap:12px}
@@ -539,6 +543,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbwERts4CSlpOUcxT4I0fINY
 /* ---------- 常數 ---------- */
 const REGION_COMMON = '跨校區共通性法規';
 const REGION_SANXIA = '三峽校區法規';
+// 各系學會法規：學生議會協助各系學會彙整、代為錄入；「主管機關」欄填系學會名稱
+const REGION_DEPT = '各系學會法規';
 const AGENCIES = ['學生會', '學生議會'];
 // 「回到議事系統」的網址
 const PARLIAMENT_URL = '../';
@@ -802,11 +808,12 @@ const histOf = (id) => state.data.history.filter((h) => h.id === id).sort((a, b)
 const renamesOf = (id) => state.data.renames.filter((r) => r.id === id).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 function scopeOf(law) {
   if (law.region === REGION_COMMON) return 'common';
+  if (law.region === REGION_DEPT) return 'dept';
   if (law.agency === '學生會') return 'union';
   if (law.agency === '學生議會') return 'council';
   return 'pending';
 }
-const scopeLabel = (law) => law.region === REGION_COMMON ? REGION_COMMON : (law.agency ? `${REGION_SANXIA}・${law.agency}主管` : REGION_SANXIA);
+const scopeLabel = (law) => law.region === REGION_COMMON ? REGION_COMMON : law.region === REGION_DEPT ? `${REGION_DEPT}・${law.agency || '系學會未填'}` : (law.agency ? `${REGION_SANXIA}・${law.agency}主管` : REGION_SANXIA);
 /* ---------- 位階：章程＞法律＞命令＞行政規則 ----------
    試算表「位階」欄有填就用；沒填時依名稱結尾推測（與後台預設值相同） */
 const LEVELS = ['章程', '法律', '命令', '行政規則'];
@@ -833,15 +840,16 @@ const sortLaws = (arr) => arr.map((l, i) => [l, i]).sort((a, b) => (isRepealed(a
 
 /* ---------- 版面 ---------- */
 function header(active) {
-  const nav = [['#/', '全部法規', 'home'], ['#/latest', '最新異動', 'latest'], ['#/repealed', '廢止法規', 'repealed'], ['#/search', '搜尋', 'search']];
+  // 第四欄是手機上的短名稱，選單才排得進一行
+  const nav = [['#/', '全部法規', 'home', '全部'], ['#/dept', '各系學會法規', 'dept', '系學會'], ['#/latest', '最新異動', 'latest', '異動'], ['#/repealed', '廢止法規', 'repealed', '廢止'], ['#/search', '搜尋', 'search', '搜尋']];
   const staleBar = state.stale
     ? `<div class="stale-bar" role="alert">目前無法連線到資料庫，以下是 ${state.cachedAt ? esc(fmtTime(state.cachedAt)) + ' ' : '先前'}同步的資料，可能不是最新。<button type="button" data-act="reload">重新整理</button></div>`
     : '';
   return `${state.demo ? '<div class="demo-bar">目前顯示示範資料。設定 API_URL 後會改讀試算表。</div>' : ''}${staleBar}
   <div class="topbar"><div class="wrap"><a href="${PARLIAMENT_URL}">← 回到議事系統</a><button type="button" class="theme-btn" data-act="theme" aria-pressed="${document.documentElement.dataset.theme === 'dark'}">${themeLabel()}</button></div></div>
   <header class="site-header"><div class="wrap">
-    <a class="brand" href="#/">${LOGO('#A8322D', '#FFFFFF', '#FFFFFF', 40)}<span class="brand-text"><span class="brand-org">國立臺北大學學生自治會</span><span class="brand-name">跨校區及三峽校區法規資料庫</span></span></a>
-    <nav class="site-nav" aria-label="主選單">${nav.map(([h, t, k]) => `<a href="${h}" class="${k === active ? 'on' : ''}">${t}</a>`).join('')}
+    <a class="brand" href="#/">${LOGO('#A8322D', '#FFFFFF', '#FFFFFF', 40)}<span class="brand-text"><span class="brand-org">國立臺北大學學生自治會</span><span class="brand-name">三峽校區法規資料庫</span></span></a>
+    <nav class="site-nav" aria-label="主選單">${nav.map(([h, t, k, sm]) => `<a href="${h}" class="${k === active ? 'on' : ''}"${sm !== t ? ` aria-label="${t}"` : ''}><span class="lg">${t}</span>${sm !== t ? `<span class="sm" aria-hidden="true">${sm}</span>` : ''}</a>`).join('')}
       <a class="btn small admin-btn" href="#/admin"><span class="lg">${state.admin.token ? '回到後台' : '管理後台'}</span><span class="sm" aria-hidden="true">後台</span></a></nav>
   </div></header>`;
 }
@@ -856,7 +864,7 @@ function setSeo(law, desc) {
   c.href = law ? lawUrl(law.id) : baseUrl();
 }
 function footer() {
-  return `<footer class="site-footer"><div class="wrap"><span>國立臺北大學學生自治會 跨校區及三峽校區法規資料庫・條文以正式公布版本為準</span>${API_URL ? `<a href="${esc(API_URL)}?action=text" target="_blank" rel="noopener" style="color:var(--muted)">純文字版全文（供 AI 與程式讀取）</a>` : ''}</div></footer>`;
+  return `<footer class="site-footer"><div class="wrap"><span>國立臺北大學學生自治會 三峽校區法規資料庫・條文以正式公布版本為準</span>${API_URL ? `<a href="${esc(API_URL)}?action=text" target="_blank" rel="noopener" style="color:var(--muted)">純文字版全文（供 AI 與程式讀取）</a>` : ''}</div></footer>`;
 }
 function page(active, inner) {
   return header(active) + `<main id="main">${inner}</main>` + footer();
@@ -878,11 +886,52 @@ document.addEventListener('toggle', (e) => {
   if (!d.matches || !d.matches('details.fold[data-fold]')) return;
   if (!/scope=(common|sanxia)/.test(location.hash)) { const st = foldState(); st[d.dataset.fold] = d.open; try { sessionStorage.setItem(FOLD_KEY, JSON.stringify(st)); } catch (er) {} }
 }, true);
+function renderDept(params) {
+  const all = state.data.laws.filter((l) => l.region === REGION_DEPT);
+  const cur = all.filter((l) => !isRepealed(l));
+  const names = [...new Set(cur.map((l) => l.agency || '系學會未填'))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+  const pickD = params.get('d');
+  const sel = names.indexOf(pickD) >= 0 ? pickD : '';
+  const rows = (arr) => `<ol class="lawlist">${arr.map((l, i) => `
+      <li><span class="no">${String(i + 1).padStart(2, '0')}</span>
+      <a class="name" href="#/law/${encodeURIComponent(l.id)}">${esc(dispName(l))}</a>
+      <span class="date">${esc(l.date)}</span></li>`).join('')}</ol>`;
+  const list = (arr) => LEVELS.concat(['']).map((lv) => {
+    const part = arr.filter((l) => (levelOf(l) || '') === lv);
+    if (!part.length) return '';
+    return `<div class="lv-sec lv-sec-${LEVEL_CLASS[lv] || 'none'}"><div class="lv-head">${lv ? `<span class="lv lg lv-${LEVEL_CLASS[lv]}">${lv}</span>` : '<span class="lv lg lv-rule">位階未設定</span>'}<span class="cnt">${part.length} 部</span></div>${rows(part)}</div>`;
+  }).join('');
+  const folds = foldState();
+  const tierTags = (arr) => LEVELS.concat(['']).map((lv) => { const n = arr.filter((l) => (levelOf(l) || '') === lv).length; return n ? `<span>${lv || '位階未設定'} ${n} 部</span>` : ''; }).join('');
+  const shown = sel ? [sel] : names;
+  const defOpen = shown.length <= 2;
+  const groups = shown.map((nm) => {
+    const arr = cur.filter((l) => (l.agency || '系學會未填') === nm);
+    const k = 'dept:' + nm;
+    const open = sel ? true : (k in folds ? folds[k] : defOpen);
+    return `<details class="fold fold-2" data-fold="${esc(k)}"${open ? ' open' : ''}>
+      <summary class="fold-sum"><span class="fold-main"><span class="fold-t" role="heading" aria-level="2">${esc(nm)}</span><span class="fold-tags">${tierTags(arr)}</span></span><span class="fold-n">共 ${arr.length} 部</span><span class="fold-ic" aria-hidden="true"></span></summary>
+      <div class="fold-body">${list(arr)}</div></details>`;
+  }).join('');
+  const repN = all.length - cur.length;
+  document.title = '各系學會法規｜三峽校區法規資料庫';
+  return page('dept', `
+    <section class="wrap" style="padding:48px 24px 8px;display:flex;flex-direction:column;gap:14px">
+      <div class="eyebrow">DEPARTMENT ASSOCIATIONS</div>
+      <h1 class="serif" style="margin:0;font-size:clamp(30px,4.4vw,44px);font-weight:900">各系學會法規</h1>
+      <p class="muted" style="margin:0;max-width:44em;line-height:1.8">學生議會協助各系學會彙整的自治法規，由學生議會代為錄入。條文以各系學會正式公布的版本為準，有疑問請洽該系學會。</p>
+      ${names.length > 1 ? `<div class="pills" role="group" aria-label="選擇系學會"><a class="pill ${sel ? '' : 'on'}" href="#/dept">全部（${names.length}）</a>${names.map((nm) => `<a class="pill ${sel === nm ? 'on' : ''}" href="#/dept?d=${encodeURIComponent(nm)}">${esc(nm)}</a>`).join('')}</div>` : ''}
+    </section>
+    <section class="sec wrap" style="padding-top:12px">${groups || '<div class="empty">目前還沒有收錄系學會法規。學生議會正協助各系學會彙整中。</div>'}
+      ${repN ? `<p class="muted" style="margin:24px 0 0">另有已廢止的系學會法規 ${repN} 部，收錄於 <a href="#/repealed">廢止法規</a>。</p>` : ''}</section>`);
+}
 function renderHome(params) {
   const scope = ['all', 'common', 'sanxia'].indexOf(params.get('scope')) >= 0 ? params.get('scope') : 'all';
-  const laws = state.data.laws.filter((l) => !isRepealed(l));
-  const repealedCount = state.data.laws.length - laws.length;
-  const latest = state.data.history.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).filter((h) => h.date && lawById(h.id)).slice(0, 4);
+  // 首頁只放全校層級（跨校區、三峽校區）的法規；各系學會法規有自己的分頁
+  const laws = state.data.laws.filter((l) => !isRepealed(l) && l.region !== REGION_DEPT);
+  const repealedCount = state.data.laws.filter((l) => isRepealed(l)).length;
+  const deptLaws = state.data.laws.filter((l) => !isRepealed(l) && l.region === REGION_DEPT);
+  const latest = state.data.history.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '')).filter((h) => h.date && lawById(h.id) && lawById(h.id).region !== REGION_DEPT).slice(0, 4);
   const tabs = [['all', '全部'], ['common', REGION_COMMON], ['sanxia', REGION_SANXIA]];
   // 依位階分段：每段開頭是放大的位階標籤＋部數＋說明
   const rows = (arr) => `<ol class="lawlist">${arr.map((l, i) => `
@@ -924,6 +973,10 @@ function renderHome(params) {
       <a class="card" href="#/law/${encodeURIComponent(l.id)}">
         <span style="display:flex;align-items:center;gap:10px;font-size:14px" class="muted"><span class="tag red">${esc(h.type || '異動')}</span>${esc(h.date)}</span>
         <span class="t">${feiName(l)}</span></a>`; }).join('')}</div></section>` : '';
+  const deptN = new Set(deptLaws.map((l) => l.agency || '')).size;
+  const deptSec = `<section class="sec wrap"><a class="repealed-entry" href="#/dept">
+      <span class="re-main"><span class="re-t serif">各系學會法規</span><span class="re-s muted">${deptLaws.length ? `${deptN} 個系學會、共 ${deptLaws.length} 部` : '學生議會協助各系學會彙整中'}</span></span>
+      <span class="re-go">查看 →</span></a></section>`;
   const repealedSec = repealedCount ? `<section class="sec wrap"><a class="repealed-entry" href="#/repealed">
       <span class="re-main"><span class="re-t serif">${FEI}廢止法規</span><span class="re-s muted">共 ${repealedCount} 部，條文與沿革仍可查考</span></span>
       <span class="re-go">查看 →</span></a></section>` : '';
@@ -938,7 +991,7 @@ function renderHome(params) {
     ${scope === 'all' ? latestSec : ''}
     ${scope !== 'sanxia' ? secCommon : ''}
     ${scope !== 'common' ? secSanxia : ''}
-    ${repealedSec}`);
+    ${deptSec}${repealedSec}`);
 }
 
 /* ---------- 廢止法規 ---------- */
@@ -1152,7 +1205,7 @@ function renderDetail(id, artKey, params) {
   const hist = histOf(id);
   const ren = renamesOf(id);
   const isSanxia = law.region === REGION_SANXIA;
-  document.title = (ver ? '（舊版）' : '') + (isRepealed(law) ? '（廢）' : '') + (ver ? dispName(law) : law.name) + '｜跨校區及三峽校區法規資料庫';
+  document.title = (ver ? '（舊版）' : '') + (isRepealed(law) ? '（廢）' : '') + (ver ? dispName(law) : law.name) + '｜三峽校區法規資料庫';
   if (!ver) setSeo(law, `${law.name}（${[levelOf(law), scopeLabel(law)].filter(Boolean).join('・')}）全文${parsed.articles.length} 條。${(parsed.articles[0] ? parsed.articles[0].plain : '').slice(0, 80)}`);
   linkCtx = ver ? null : id;
 
@@ -1175,7 +1228,7 @@ function renderDetail(id, artKey, params) {
 
   return page('', `<div class="wrap">
     <nav class="crumbs" aria-label="麵包屑"><a href="#/">法規資料庫首頁</a><span>/</span>
-      ${isRepealed(law) ? '<a href="#/repealed">廢止法規</a><span>/</span>' : ''}<a href="#/?scope=${law.region === REGION_COMMON ? 'common' : 'sanxia'}">${esc(law.region || '未分類')}</a>
+      ${isRepealed(law) ? '<a href="#/repealed">廢止法規</a><span>/</span>' : ''}${law.region === REGION_DEPT ? `<a href="#/dept">${REGION_DEPT}</a><span>/</span><a href="#/dept?d=${encodeURIComponent(law.agency || '系學會未填')}">${esc(law.agency || '系學會未填')}</a>` : `<a href="#/?scope=${law.region === REGION_COMMON ? 'common' : 'sanxia'}">${esc(law.region || '未分類')}</a>`}
       ${isSanxia && law.agency ? `<span>/</span><span>${esc(law.agency)}主管</span>` : ''}</nav>
     <section class="law-head">
       <div class="law-lv">${levelOf(law) ? `<span class="lv lg lv-${LEVEL_CLASS[levelOf(law)]}">${esc(levelOf(law))}</span>` : ''}<span class="eyebrow">${esc(scopeLabel(law))}</span></div>
@@ -1334,9 +1387,9 @@ function downloadCompendium() {
   const now = new Date();
   const today = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')}`;
   const BR = '<br clear="all" style="page-break-before:always;mso-break-type:page-break">';
-  const title = '國立臺北大學學生自治會 跨校區及三峽校區法規彙編';
+  const title = '國立臺北大學學生自治會 三峽校區法規彙編';
   const cover = `<div style="text-align:center">
-      <p class="cv1">國立臺北大學學生自治會</p><p class="cv2">跨校區及三峽校區</p><p class="cv3">法規彙編</p>
+      <p class="cv1">國立臺北大學學生自治會</p><p class="cv2">三峽校區</p><p class="cv3">法規彙編</p>
       <p class="cv4">中華民國 ${esc(rocDate(today))} 編印</p><p class="cv5">收錄現行法規共 ${parts.reduce((n, x) => n + x[2].length, 0)} 部</p></div>`;
   let n = 0;
   const toc = `${BR}<h1>目　錄</h1>` + parts.map(([r, sub, arr], pi) => {
@@ -1384,13 +1437,13 @@ function runSearch(q, scope, mode, lv) {
 function renderSearch(params) {
   const q = (params.get('q') || '').trim();
   const pick = (v, ok, d) => (ok.indexOf(v) >= 0 ? v : d); // 只接受固定值，防止網址參數被拿來注入
-  const scope = pick(params.get('scope'), ['all', 'common', 'union', 'council', 'repealed'], 'all');
+  const scope = pick(params.get('scope'), ['all', 'common', 'union', 'council', 'dept', 'repealed'], 'all');
   const mode = pick(params.get('in'), ['all', 'name', 'text'], 'all');
   const lv = pick(params.get('lv'), ['all'].concat(LEVELS), 'all');
   const res = runSearch(q, scope, mode, lv);
   const artCount = res.reduce((n, r) => n + r.hits.length, 0);
   const link = (s, m) => `#/search?q=${encodeURIComponent(q)}&scope=${encodeURIComponent(s)}&in=${encodeURIComponent(m)}&lv=${encodeURIComponent(lv)}`;
-  const scopes = [['all', '全部'], ['common', REGION_COMMON], ['union', '三峽・學生會主管'], ['council', '三峽・學生議會主管'], ['repealed', '已廢止']];
+  const scopes = [['all', '全部'], ['common', REGION_COMMON], ['union', '三峽・學生會主管'], ['council', '三峽・學生議會主管'], ['dept', '各系學會'], ['repealed', '已廢止']];
   const SHOW = 5;
   return page('search', `<div class="wrap" style="padding:40px 24px 96px;display:flex;flex-direction:column;gap:24px">
     <h1 class="sr">搜尋法規</h1>
@@ -1446,7 +1499,7 @@ function adminShell(active, inner) {
   return `${state.demo ? '<div class="demo-bar">示範模式：資料只存在這個分頁，重新整理就會還原。</div>' : ''}<div class="admin">
     <aside class="aside">
       <a href="#/admin" style="display:flex;align-items:center;gap:12px;padding:0 8px;color:var(--aside-fg)">${LOGO('#FFFFFF', '#A8322D', '#222222', 36)}
-        <span style="display:flex;flex-direction:column"><span style="font-size:12px;color:var(--side-muted)">國立臺北大學學生自治會</span><span style="font-family:var(--serif);font-weight:900;font-size:17px;line-height:1.35;letter-spacing:.02em">跨校區及三峽校區法規資料庫</span><span style="font-size:13px;letter-spacing:.2em;color:var(--side-muted);margin-top:2px">管理後台</span></span></a>
+        <span style="display:flex;flex-direction:column"><span style="font-size:12px;color:var(--side-muted)">國立臺北大學學生自治會</span><span style="font-family:var(--serif);font-weight:900;font-size:17px;line-height:1.35;letter-spacing:.02em">三峽校區法規資料庫</span><span style="font-size:13px;letter-spacing:.2em;color:var(--side-muted);margin-top:2px">管理後台</span></span></a>
       <nav aria-label="後台選單">
         <a href="#/admin" class="${active === 'list' ? 'on' : ''}">法規管理</a>
         <a href="#/admin/new" class="${active === 'new' ? 'on' : ''}">新增法規</a>
@@ -1463,11 +1516,12 @@ function adminShell(active, inner) {
 function canEdit(region, agency) {
   const a = state.admin;
   if (a.role === 'admin') return true;
+  if (region === REGION_DEPT) return a.agency === '學生議會'; // 系學會法規由學生議會代為錄入
   return region === REGION_SANXIA && !!a.agency && a.agency === agency;
 }
 function renderLogin(msg) {
   return `<div class="login"><form data-form="login">
-    <a href="#/" style="display:flex;align-items:center;gap:12px;text-decoration:none">${LOGO('#A8322D', '#FFFFFF', '#FFFFFF', 40)}<span class="brand-text"><span class="brand-org">國立臺北大學學生自治會</span><span class="brand-name">跨校區及三峽校區法規資料庫</span></span></a>
+    <a href="#/" style="display:flex;align-items:center;gap:12px;text-decoration:none">${LOGO('#A8322D', '#FFFFFF', '#FFFFFF', 40)}<span class="brand-text"><span class="brand-org">國立臺北大學學生自治會</span><span class="brand-name">三峽校區法規資料庫</span></span></a>
     <h1 style="margin:0;font-family:var(--serif);font-size:28px">管理後台登入</h1>
     <div class="field"><label for="pw">密碼</label><input id="pw" name="pw" class="input" type="password" autocomplete="current-password" required></div>
     ${msg ? `<div class="err" role="alert">${esc(msg)}</div>` : ''}
@@ -1485,16 +1539,17 @@ function adminLaw(id) { return state.admin.data.laws.find((l) => l.id === id); }
 /* ---------- 索引式法規資料庫（後台，給會內使用） ----------
    左邊勾選篩選，右邊可排序的表格；含草稿與已廢止，可搜尋名稱或條文 */
 const IX_GROUPS = [
-  ['region', '所屬區', [['common', '跨校區共通性法規'], ['sanxia', '三峽校區法規']]],
+  ['region', '所屬區', [['common', '跨校區共通性法規'], ['sanxia', '三峽校區法規'], ['dept', '各系學會法規']]],
   ['agency', '主管機關', [['學生會', '學生會'], ['學生議會', '學生議會'], ['', '待確認／不適用']]],
   ['level', '位階', [['章程', '章程'], ['法律', '法律'], ['命令', '命令'], ['行政規則', '行政規則'], ['', '位階未設定']]],
   ['status', '狀態', [['現行', '現行'], ['草稿', '草稿'], ['已廢止', '已廢止']]],
 ];
 function ixState() {
-  return state.admin.ix || (state.admin.ix = { q: '', full: false, sel: { region: [], agency: [], level: [], status: ['現行'] }, recent: '', sort: 'date', dir: -1 });
+  return state.admin.ix || (state.admin.ix = { q: '', full: false, sel: { region: [], agency: [], level: [], status: ['現行'], dept: [] }, recent: '', sort: 'date', dir: -1 });
 }
 function ixVal(l, g) {
-  if (g === 'region') return l.region === REGION_COMMON ? 'common' : 'sanxia';
+  if (g === 'region') return l.region === REGION_COMMON ? 'common' : l.region === REGION_DEPT ? 'dept' : 'sanxia';
+  if (g === 'dept') return l.region === REGION_DEPT ? (l.agency || '') : null;
   if (g === 'agency') return l.region === REGION_SANXIA ? (l.agency || '') : '';
   if (g === 'level') return levelOf(l) || '';
   return l.status || '現行';
@@ -1503,11 +1558,12 @@ const ixDays = (d) => { const m = /^(\d{4})\/(\d{2})\/(\d{2})$/.exec(d || ''); r
 function ixRows() {
   const st = ixState();
   const q = st.q.trim();
-  let rows = state.admin.data.laws.filter((l) => IX_GROUPS.every(([g]) => !st.sel[g].length || st.sel[g].includes(ixVal(l, g)))
+  if (!st.sel.dept) st.sel.dept = [];
+  let rows = state.admin.data.laws.filter((l) => IX_GROUPS.every(([g]) => !st.sel[g].length || st.sel[g].includes(ixVal(l, g))) && (!st.sel.dept.length || st.sel.dept.includes(ixVal(l, 'dept')))
     && (!st.recent || ixDays(l.date) <= (st.recent === '30' ? 30 : 365))
     && (!q || (l.name || '').includes(q) || (l.short || '').includes(q) || (st.full && (l.text || '').includes(q))));
   const artCount = (l) => parseLaw(l.text).articles.length;
-  const key = { name: (l) => dispName(l), level: (l) => levelRank(l), agency: (l) => (l.region === REGION_COMMON ? '0' : '1') + (l.agency || '9'), arts: artCount, date: (l) => l.date || '' }[st.sort];
+  const key = { name: (l) => dispName(l), level: (l) => levelRank(l), agency: (l) => (l.region === REGION_COMMON ? '0' : l.region === REGION_DEPT ? '2' : '1') + (l.agency || '9'), arts: artCount, date: (l) => l.date || '' }[st.sort];
   return rows.map((l) => [l, key(l)]).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) * st.dir || a[0].id.localeCompare(b[0].id)).map((x) => x[0]);
 }
 function ixOutHTML() {
@@ -1516,10 +1572,11 @@ function ixOutHTML() {
   const all = state.admin.data.laws.length;
   const chips = [];
   IX_GROUPS.forEach(([g, , opts]) => st.sel[g].forEach((v) => chips.push([g, v, (opts.find((o) => o[0] === v) || [v, v])[1]])));
+  (st.sel.dept || []).forEach((v) => chips.push(['dept', v, v]));
   if (st.recent) chips.push(['recent', st.recent, st.recent === '30' ? '30 天內異動' : '一年內異動']);
   const th = (k, t, right) => `<button type="button" class="ix-th${st.sort === k ? ' on' : ''}${right ? ' r' : ''}" data-act="ix-sort" data-k="${k}">${t}${st.sort === k ? (st.dir > 0 ? ' ↑' : ' ↓') : ''}</button>`;
   const lvTag = (l) => levelOf(l) ? `<span class="lv lv-${LEVEL_CLASS[levelOf(l)]}">${esc(levelOf(l))}</span>` : '<span class="muted">—</span>';
-  const who = (l) => l.region === REGION_COMMON ? '跨校區' : (l.agency || '待確認');
+  const who = (l) => l.region === REGION_COMMON ? '跨校區' : l.region === REGION_DEPT ? (l.agency || '系學會未填') : (l.agency || '待確認');
   return `<div class="ix-top"><span class="ix-count">顯示 <b>${rows.length}</b> / ${all} 部</span>
       ${chips.map(([g, v, t]) => `<button type="button" class="ix-chip" data-act="ix-unset" data-g="${g}" data-v="${esc(v)}">${esc(t)} ✕</button>`).join('')}
       ${chips.length ? '<button type="button" class="ix-clear" data-act="ix-clear">清除全部</button>' : ''}</div>
@@ -1533,6 +1590,7 @@ function renderIndex() {
   const cnt = (g, v) => laws.filter((l) => ixVal(l, g) === v).length;
   const box = (g, v, t, n) => `<label class="ix-opt"><input type="checkbox" data-ix="${g}" value="${esc(v)}" ${st.sel[g].includes(v) ? 'checked' : ''}><span>${esc(t)}</span><span class="n">${n}</span></label>`;
   const side = IX_GROUPS.map(([g, title, opts]) => `<fieldset class="ix-g"><legend>${title}</legend>${opts.map(([v, t]) => { const n = cnt(g, v); return n || st.sel[g].includes(v) ? box(g, v, t, n) : ''; }).join('')}</fieldset>`).join('')
+    + (() => { const dn = [...new Set(laws.filter((l) => l.region === REGION_DEPT).map((l) => l.agency || ''))].sort((x, y) => x.localeCompare(y, 'zh-Hant')); if (!st.sel.dept) st.sel.dept = []; return dn.length ? `<fieldset class="ix-g"><legend>系學會</legend>${dn.map((v) => box('dept', v, v || '系學會未填', laws.filter((l) => l.region === REGION_DEPT && (l.agency || '') === v).length)).join('')}</fieldset>` : ''; })()
     + `<fieldset class="ix-g"><legend>最近異動</legend>${[['30', '30 天內'], ['365', '一年內']].map(([v, t]) => `<label class="ix-opt"><input type="checkbox" data-ix="recent" value="${v}" ${st.recent === v ? 'checked' : ''}><span>${t}</span><span class="n">${laws.filter((l) => ixDays(l.date) <= +v).length}</span></label>`).join('')}</fieldset>`;
   return adminShell('index', `
     <div><div class="eyebrow">管理後台</div><h1>索引式法規資料庫</h1><p class="muted" style="margin:8px 0 0">給會內查找用：可同時篩選所屬區、主管、位階與狀態，點欄位名稱排序；包含草稿與已廢止法規。</p></div>
@@ -1619,12 +1677,12 @@ function renderAdminList() {
   return adminShell('list', `
     <div style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px">
       <div><div class="eyebrow">管理後台</div><h1>法規管理</h1></div>
-      <div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" class="btn" data-act="compendium">匯出法規彙編（Word）</button><button type="button" class="btn" data-act="sitemap">匯出網站地圖</button><a class="btn primary" href="#/admin/new">＋ 新增法規</a></div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" class="btn" data-act="compendium">匯出法規彙編（Word）</button><button type="button" class="btn" data-act="sitemap">匯出網站地圖</button>${['admin'].indexOf(state.admin.role) >= 0 || state.admin.agency === '學生議會' ? '<a class="btn" href="#/admin/new?region=dept">＋ 新增系學會法規</a>' : ''}<a class="btn primary" href="#/admin/new">＋ 新增法規</a></div>
     </div>
     <div class="filters">
       <div class="field wide"><label for="f-q">搜尋</label><input id="f-q" class="input" type="search" value="${esc(f.q)}" placeholder="法規名稱" data-filter="q"></div>
       ${sel('status', '狀態', ['現行', '草稿', '已廢止'])}
-      ${sel('region', '所屬區', [REGION_COMMON, REGION_SANXIA])}
+      ${sel('region', '所屬區', [REGION_COMMON, REGION_SANXIA, REGION_DEPT])}
       ${sel('agency', '主管機關', AGENCIES)}
       ${sel('level', '位階', LEVELS)}
     </div>
@@ -1645,9 +1703,11 @@ function renderAdminEdit(id, presetParent) {
   if (law && law.status === '已廢止') return adminShell('list', '<h1>已廢止的法規無法修正</h1><p><a href="#/admin">回到列表</a></p>');
   if (law && !canEdit(law.region, law.agency)) return adminShell('list', '<h1>沒有權限修改這部法規</h1><p><a href="#/admin">回到列表</a></p>');
   const a = state.admin;
-  const regions = a.role === 'admin' ? [REGION_COMMON, REGION_SANXIA] : [REGION_SANXIA];
+  const regions = a.role === 'admin' ? [REGION_COMMON, REGION_SANXIA, REGION_DEPT] : a.agency === '學生議會' ? [REGION_SANXIA, REGION_DEPT] : [REGION_SANXIA];
   const agencies = a.role === 'admin' ? AGENCIES : [a.agency];
-  const v = law || { name: '', short: '', level: '', parent: presetParent || '', region: regions[regions.length - 1], agency: agencies[0], url: '', text: '' };
+  const presetRegion = parseHash().params.get('region') === 'dept' && regions.indexOf(REGION_DEPT) >= 0 ? REGION_DEPT : REGION_SANXIA;
+  const v = law || { name: '', short: '', level: '', parent: presetParent || '', region: presetRegion, agency: presetRegion === REGION_DEPT ? '' : agencies[0], url: '', text: '' };
+  const deptNames = [...new Set(state.admin.data.laws.filter((x) => x.region === REGION_DEPT && x.agency).map((x) => x.agency))].sort((x, y) => x.localeCompare(y, 'zh-Hant'));
   const title = isNew ? '新增法規' : isDraft ? '編輯草稿' : '修正法規';
   const type = isAmend ? '修正' : enactWord(levelOf(v));
   const ph = isAmend
@@ -1671,7 +1731,10 @@ function renderAdminEdit(id, presetParent) {
           <div class="field"><label for="e-level">位階</label><select id="e-level" name="level" class="select" ${law && law.level ? 'data-dirty="1"' : ''}>
             ${['', ...LEVELS].map((x) => `<option value="${x}" ${(levelOf(v) || '') === x ? 'selected' : ''}>${x || '（未設定）'}</option>`).join('')}</select>
             <div class="hint">依名稱結尾自動建議：章程；法、律、條例、通則→法律；規程、規則、細則、辦法、綱要、標準、準則→命令；要點、須知→行政規則。名稱與實際程序不符時請手動改。</div></div>
-          <div class="field" data-agency-field ${v.region === REGION_COMMON ? 'hidden' : ''}><label for="e-agency">主管機關</label><select id="e-agency" name="agency" class="select">${agencies.map((g) => `<option ${v.agency === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
+          <div class="field" data-dept-field ${v.region === REGION_DEPT ? '' : 'hidden'}><label for="e-dept">系學會</label><input id="e-dept" name="dept" class="input" list="dept-list" value="${v.region === REGION_DEPT ? esc(v.agency || '') : ''}" placeholder="例如：法律學系學會">
+            <datalist id="dept-list">${deptNames.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
+            <div class="hint">同一個系學會請用完全相同的名稱（可從清單選），前台才會歸在一起。</div></div>
+          <div class="field" data-agency-field ${v.region === REGION_SANXIA ? '' : 'hidden'}><label for="e-agency">主管機關</label><select id="e-agency" name="agency" class="select">${agencies.map((g) => `<option ${v.agency === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
           <div class="field span-all"><label for="e-parent">授權母法（選填，本法若是依某法授權訂定的子法）</label><select id="e-parent" name="parent" class="select">
             <option value="">（無，本身不是子法）</option>${state.admin.data.laws.filter((x) => !law || x.id !== law.id).filter((x) => x.status !== '草稿').map((x) => `<option value="${esc(x.id)}" ${parentsOf(v)[0] === x.id ? 'selected' : ''}>${esc(x.id)}　${esc(dispName(x))}</option>`).join('')}</select>
             <div class="hint">選了之後，母法內頁最下方會列出這部子法，子法內頁也會連回母法。${parentsOf(v).length > 1 ? `<br><b>注意：</b>試算表中填了多個母法（${esc(v.parent)}），這裡只會保留第一個，其餘請在試算表編輯。` : ''}</div></div>
@@ -2128,6 +2191,7 @@ function histDraft(btn) {
   const pass = m ? `中華民國 ${rocDate(isoToSlash(m.date))}${meetingName(m)}通過` : '中華民國 ○ 年 ○ 月 ○ 日三峽校區學生議會第 ○ 屆第 ○ 次常會通過';
   const pub = '會長於 ' + (f.date.value ? rocDate(isoToSlash(f.date.value)) : '○ 年 ○ 月 ○ 日') + '公布';
   let text, region, note = '';
+  const deptPass = (law, fallback) => { const nm = (f.dept && f.dept.value.trim()) || (law && law.agency) || '○○系學會'; return `中華民國 ○ 年 ○ 月 ○ 日${nm}○○會議通過`; };
   if (kind === 'repeal') {
     const law = adminLaw(form.dataset.id); region = law && law.region;
     text = pass + '，' + pub + '廢止。';
@@ -2139,6 +2203,7 @@ function histDraft(btn) {
     text = pass + '，' + pub + '，' + (chg || '修正第 ○ 條') + '。';
   } else { region = f.region.value; text = pass + '，' + pub + '。'; }
   if (region === REGION_COMMON) note = '跨校區法規請補上臺北校區學生議會的通過日期，並改為兩校區會長聯名公布';
+  if (region === REGION_DEPT) { text = text.replace(pass, deptPass(form.dataset.id ? adminLaw(form.dataset.id) : null)); note = '系學會法規請依該系學會的會議與公布程序改寫通過、公布的文字'; }
   if (!m) note = note || '沒有選會議，通過日期與會次請自行填寫';
   const ta = f.hist; ta.focus(); ta.select();
   if (!document.execCommand || !document.execCommand('insertText', false, text)) ta.value = text;
@@ -2148,9 +2213,9 @@ function histDraft(btn) {
 /* ---------- 後台動作 ---------- */
 async function adminRoute(parts) {
   const app = $('#app');
-  if (!state.admin.token) { app.innerHTML = renderLogin(); document.title = '管理後台｜跨校區及三峽校區法規資料庫'; return; }
+  if (!state.admin.token) { app.innerHTML = renderLogin(); document.title = '管理後台｜三峽校區法規資料庫'; return; }
   try { await ensureAdminData(); } catch (e) { return adminFail(e); }
-  document.title = '管理後台｜跨校區及三峽校區法規資料庫';
+  document.title = '管理後台｜三峽校區法規資料庫';
   const [, sub, id] = parts;
   if (!sub) app.innerHTML = renderAdminList();
   else if (sub === 'new') app.innerHTML = renderAdminEdit(null, parseHash().params.get('parent') || '');
@@ -2215,10 +2280,11 @@ async function onSubmit(e) {
       if (state.admin.ed && state.admin.ed.mode === 'struct') { clearTimeout(edSync.t); form.elements.text.value = edToText(state.admin.ed); }
       const submitter = e.submitter && e.submitter.dataset.submit || 'publish';
       const f = form.elements;
-      const law = { id: form.dataset.id || '', name: f.name.value.trim(), short: f.short.value.trim(), level: f.level.value, parent: f.parent.value, region: f.region.value, agency: f.region.value === REGION_COMMON ? '' : f.agency.value, url: f.url.value.trim(), text: f.text.value };
+      const law = { id: form.dataset.id || '', name: f.name.value.trim(), short: f.short.value.trim(), level: f.level.value, parent: f.parent.value, region: f.region.value, agency: f.region.value === REGION_COMMON ? '' : f.region.value === REGION_DEPT ? f.dept.value.trim() : f.agency.value, url: f.url.value.trim(), text: f.text.value };
       const unknown = !!(f.unknown && f.unknown.checked);
       const history = { date: unknown ? '' : f.date.value, type: f.type.value, text: f.hist.value.trim() || (unknown ? f.type.value + '日期不可考。' : ''), unknown };
       if (!law.name) return showErr(form, '請填寫法規全稱。');
+      if (law.region === REGION_DEPT && !law.agency) return showErr(form, '請填寫系學會名稱。');
       if (submitter === 'publish') {
         if (!parseLaw(law.text).articles.length) return showErr(form, '全文沒有辨識到任何條文，請確認每條以「第 X 條」開頭。');
         if (!history.date && !unknown) return showErr(form, `請填寫公布日期，或勾選「${history.type}日期不可考」。`);
@@ -2393,7 +2459,8 @@ function onChange(e) {
     if (!t.checked && /^[制訂]定日期不可考。$/.test(h.value.trim())) h.value = '';
   }
   if (t.id === 'e-region') {
-    const fld = $('[data-agency-field]'); if (fld) fld.hidden = t.value === REGION_COMMON;
+    const fld = $('[data-agency-field]'); if (fld) fld.hidden = t.value !== REGION_SANXIA;
+    const dfl = $('[data-dept-field]'); if (dfl) dfl.hidden = t.value !== REGION_DEPT;
   }
 }
 
@@ -2405,7 +2472,7 @@ function route() {
   setSeo(null); linkCtx = null; linkBase = '#/law/';
   const app = $('#app');
   if (parts[0] === 'admin') { adminRoute(parts); return; }
-  document.title = '國立臺北大學學生自治會 跨校區及三峽校區法規資料庫';
+  document.title = '國立臺北大學學生自治會 三峽校區法規資料庫';
   if (!state.data) {
     app.innerHTML = state.loadError
       ? page('', `<div class="wrap loading"><p>資料載入失敗：${esc(state.loadError)}</p><button class="btn" type="button" onclick="location.reload()">重新整理</button></div>`)
@@ -2419,6 +2486,7 @@ function route() {
   }
   if (parts[0] === 'search') app.innerHTML = renderSearch(params);
   else if (parts[0] === 'latest') app.innerHTML = renderLatest();
+  else if (parts[0] === 'dept') app.innerHTML = renderDept(params);
   else if (parts[0] === 'repealed') app.innerHTML = renderRepealed();
   else app.innerHTML = renderHome(params);
   if (!(parts.length === 0 && params.get('scope'))) window.scrollTo(0, 0);
@@ -2442,6 +2510,9 @@ const demo = (() => {
       mk('L022', '三峽校區學生會組織法', REGION_SANXIA, '', '2025/11/08', '1592'),
       mk('L023', '圖B1F14會議空間管理辦法', REGION_SANXIA, '學生會', '2026/11/16', '2098'),
       mk('L024', '三峽校區聯合辦公空間管理條例', REGION_SANXIA, '學生會', '2026/11/05', '2097'),
+      Object.assign(mk('L060', '[示範] 法律學系學會組織章程', REGION_DEPT, '法律學系學會', '2026/10/01', ''), { url: '', text: '第一章 總則\n第1條\n本會定名為國立臺北大學法律學系學會。\n第2條\n本會以服務系上同學、促進系務發展為宗旨。\n第二章 會員\n第3條\n本系學生均為本會會員。' }),
+      Object.assign(mk('L061', '[示範] 法律學系學會財務辦法', REGION_DEPT, '法律學系學會', '2026/10/15', ''), { url: '', parent: 'L060', text: '第1條\n本辦法依法律學系學會組織章程第2條訂定之。\n第2條\n本會經費來源如下：\n一、會費。\n二、補助款。' }),
+      Object.assign(mk('L062', '[示範] 經濟學系學會組織章程', REGION_DEPT, '經濟學系學會', '2026/09/20', ''), { url: '', text: '第1條\n本會定名為國立臺北大學經濟學系學會。' }),
       { id: 'L025', name: '[示範] 學生自治會組織章程', level: '章程', region: REGION_COMMON, agency: '', status: '現行', date: '2025/09/01', url: '', text: '第一條 [示範條文]\n第二條 [示範條文]' },
     ],
     history: [
