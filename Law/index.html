@@ -1703,7 +1703,9 @@ function renderAdminEdit(id, presetParent) {
   if (law && law.status === '已廢止') return adminShell('list', '<h1>已廢止的法規無法修正</h1><p><a href="#/admin">回到列表</a></p>');
   if (law && !canEdit(law.region, law.agency)) return adminShell('list', '<h1>沒有權限修改這部法規</h1><p><a href="#/admin">回到列表</a></p>');
   const a = state.admin;
-  const regions = a.role === 'admin' ? [REGION_COMMON, REGION_SANXIA, REGION_DEPT] : a.agency === '學生議會' ? [REGION_SANXIA, REGION_DEPT] : [REGION_SANXIA];
+  let regions = a.role === 'admin' ? [REGION_COMMON, REGION_SANXIA, REGION_DEPT] : a.agency === '學生議會' ? [REGION_SANXIA, REGION_DEPT] : [REGION_SANXIA];
+  // 系學會法規存在另一張工作表：已建立的法規不能在兩邊之間互換
+  if (law) regions = law.region === REGION_DEPT ? [REGION_DEPT] : regions.filter((r) => r !== REGION_DEPT);
   const agencies = a.role === 'admin' ? AGENCIES : [a.agency];
   const presetRegion = parseHash().params.get('region') === 'dept' && regions.indexOf(REGION_DEPT) >= 0 ? REGION_DEPT : REGION_SANXIA;
   const v = law || { name: '', short: '', level: '', parent: presetParent || '', region: presetRegion, agency: presetRegion === REGION_DEPT ? '' : agencies[0], url: '', text: '' };
