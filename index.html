@@ -2267,8 +2267,8 @@ function buildAgenda(rep, disc, o) {
   head('確認議程');
   if (o.report) {
     head('報告事項');
-    L.push('　（一）確認前次會議紀錄');
-    rep.forEach((it, i) => L.push('　（' + cn(i + 2) + '）報告【' + it.b.title + '】'));
+    L.push('　第一案　確認前次會議紀錄');
+    rep.forEach((it, i) => L.push('　第' + cn(i + 2) + '案　報告【' + it.b.title + '】'));
   }
   if (o.qa) head('答問時段');
   if (o.disc) {
@@ -2291,9 +2291,9 @@ function buildMinutes(rep, disc, o) {
   L.push(SP2 + '本次議程認可。');
   if (o.report) {
     head('報告事項');
-    L.push(SP2 + '（一）確認前次會議紀錄。', SP5 + '決議：前次會議紀錄認可。');
+    L.push(SP2 + '第一案　確認前次會議紀錄。', SP5 + '決議：前次會議紀錄認可。');
     rep.forEach((it, i) => {
-      L.push(SP2 + '（' + cn(i + 2) + '）' + it.orig + '【' + it.b.title + '】');
+      L.push(SP2 + '第' + cn(i + 2) + '案　' + it.orig + '【' + it.b.title + '】');
       L.push(SP5 + '決議：' + (it.b.cat === '備查案' ? '准予備查。' : '已洽悉。'));
     });
   }
