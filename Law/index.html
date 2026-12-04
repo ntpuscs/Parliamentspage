@@ -684,7 +684,8 @@ function parseLaw(text) {
     if (!line) return;
     let m = line.match(RE_CH);
     if (!m) { const k = line.match(RE_KH); if (k) m = [k[0], k[1], '款', k[2], k[3]]; }
-    if (m && m[4].length <= 20 && !/[，。；：,;、]/.test(m[4]) && !(m[2] === '款' && /^[之至及或與規所者]/.test(m[4]))) {
+    // 章、節名稱可以有頓號（例如「第二章 議長、副議長」）；款標題開頭若是頓號等字，多半是條文在引用，不當標題
+    if (m && m[4].length <= 20 && !/[，。；：,;]/.test(m[4]) && !(m[2] === '款' && /^[、之至及或與規所者]/.test(m[4]))) {
       const ch = { label: '第' + m[1] + m[2] + (m[3] ? '之' + m[3] : ''), title: m[4] || '', kind: m[2], articles: [], intro: [], idx: out.chapters.length };
       out.chapters.push(ch); curCh = ch; curArt = null; return;
     }
