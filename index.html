@@ -2618,11 +2618,22 @@ const again = (prefix, reset) => $(prefix + 'Again').addEventListener('click', (
 const ALL_UNITS = [...$('pUnit').options].map((o) => o.value).filter(Boolean);
 const unitVal = () => (val('pUnit') === '其他' ? val('pUnitOther') : val('pUnit'));
 $('pUnit').addEventListener('change', () => { $('pUnitOtherBox').hidden = val('pUnit') !== '其他'; if (!$('pUnitOtherBox').hidden) $('pUnitOther').focus(); });
+// 提案單位分組顯示，避免「學生會秘書處」和「學生議會秘書處」選錯
+const UNIT_GROUPS = [
+  ['學生議會', (u) => u === '學生議員' || u === '議長' || /^(學生)?議會/.test(u)],
+  ['學生會', (u) => /^學生會/.test(u)],
+  ['學生法院', (u) => /^學生法院/.test(u)],
+  ['', (u) => u === '其他']
+];
 function limitUnits() {
   const allow = getUnits().length ? getUnits() : (isFull() ? ALL_UNITS : []);
   const cur = $('pUnit').value;
   $('pUnit').innerHTML = (allow.length === 1 ? '' : '<option value="">請選擇</option>') +
-    ALL_UNITS.filter((u) => allow.indexOf(u) !== -1).map((u) => '<option value="' + esc(u) + '">' + esc(u === '其他' ? '其他（自行填寫）' : u) + '</option>').join('');
+    UNIT_GROUPS.map((g) => {
+      const us = ALL_UNITS.filter((u) => allow.indexOf(u) !== -1 && g[1](u));
+      const ops = us.map((u) => '<option value="' + esc(u) + '">' + esc(u === '其他' ? '其他（自行填寫）' : u) + '</option>').join('');
+      return !us.length ? '' : g[0] && allow.length > 1 ? '<optgroup label="' + esc(g[0]) + '">' + ops + '</optgroup>' : ops;
+    }).join('');
   if (allow.indexOf(cur) !== -1) $('pUnit').value = cur;
 }
 let pType = '';
