@@ -915,7 +915,7 @@ function renderDept(params) {
   const folds = foldState();
   const tierTags = (arr) => LEVELS.concat(['']).map((lv) => { const n = arr.filter((l) => (levelOf(l) || '') === lv).length; return n ? `<span>${lv || '位階未設定'} ${n} 部</span>` : ''; }).join('');
   const shown = sel ? [sel] : names;
-  const defOpen = shown.length <= 2;
+  const defOpen = false; // 預設收起，點系學會名稱展開；用上方按鈕只看單一系學會時才直接展開
   const groups = shown.map((nm) => {
     const arr = cur.filter((l) => (l.agency || '系學會未填') === nm);
     const k = 'dept:' + nm;
