@@ -2267,8 +2267,8 @@ function buildAgenda(rep, disc, o) {
   head('確認議程');
   if (o.report) {
     head('報告事項');
-    L.push('　第一案　確認前次會議紀錄');
-    rep.forEach((it, i) => L.push('　第' + cn(i + 2) + '案　報告【' + it.b.title + '】'));
+    L.push('　（一）確認前次會議紀錄');
+    rep.forEach((it, i) => L.push('　（' + cn(i + 2) + '）報告【' + it.b.title + '】'));
   }
   if (o.qa) head('答問時段');
   if (o.disc) {
@@ -2291,28 +2291,28 @@ function buildMinutes(rep, disc, o) {
   L.push(SP2 + '本次議程認可。');
   if (o.report) {
     head('報告事項');
-    L.push(SP2 + '第一案　確認前次會議紀錄。', SP5 + '決議：前次會議紀錄認可。');
-    rep.forEach((it, i) => {
-      L.push(SP2 + '第' + cn(i + 2) + '案　' + it.orig + '【' + it.b.title + '】');
-      L.push(SP5 + '決議：' + (it.b.cat === '備查案' ? '准予備查。' : '已洽悉。'));
-    });
+    // 「第Ｘ案　」後面的文字和下一行的「決議」對齊（案號字數不同時自動調整）
+    const rp = (i, text, res) => { const lab = '第' + cn(i) + '案　'; L.push(SP2 + lab + text, SP2 + '　'.repeat(lab.length) + '決議：' + res); };
+    rp(1, '確認前次會議紀錄。', '前次會議紀錄認可。');
+    rep.forEach((it, i) => rp(i + 2, it.orig + '【' + it.b.title + '】', it.b.cat === '備查案' ? '准予備查。' : '已洽悉。'));
   }
   if (o.qa) { head('答問時段'); L.push(SP2 + '詳見會議影音。'); }
   if (o.disc) {
     head('討論事項');
     disc.forEach((it, i) => {
       L.push('　第' + cn(i + 1) + '案',
-        SP2 + '審查' + it.orig + '【' + it.b.title + '】',
-        SP2 + '說明：');
-      // 說明帶入議案的「摘要／說明」欄，逐行縮排；沒填就留提示
+        SP2 + '審查' + it.orig + '【' + it.b.title + '】');
+      // 「說明：」「附件：」「決議：」第一點接在冒號後面，其餘各點縮排到同一位置，編號上下對齊
+      const blk = (head, lines) => lines.forEach((x, k) => L.push((k ? SP5 : SP2 + head) + x));
+      // 說明帶入議案的「摘要／說明」欄；沒填就留提示
       const sum = String(it.b.summary || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-      if (sum.length) sum.forEach((x) => L.push(SP5 + x));
-      else L.push(SP5 + '（議案說明未填寫，請洽提案人補上）');
-      L.push(SP2 + '附件：詳見提案系統',
-        SP2 + '決議：',
-        SP2 + '一、經提案者說明、本會議員詢答完畢。',
-        SP2 + '二、議員提案包裹表決，議員附議，通過。',
-        SP2 + '三、全案，同意票0票，不同意票0票，贊成者多數，通過。');
+      blk('說明：', sum.length ? sum : ['（議案說明未填寫，請洽提案人補上）']);
+      // 附件帶入議案的附件名稱與網址（複製到 Word／Google 文件時會變成超連結）
+      const fs = (it.b.files || []).map((f) => f.name + (f.url ? '（' + f.url + '）' : ''));
+      blk('附件：', !fs.length ? ['無'] : fs.length === 1 ? fs : fs.map((x, k) => cn(k + 1) + '、' + x));
+      blk('決議：', ['一、經提案者說明、本會議員詢答完畢。',
+        '二、議員提案包裹表決，議員附議，通過。',
+        '三、全案，同意票0票，不同意票0票，贊成者多數，通過。']);
     });
   }
   if (o.query) { head('會務質詢'); L.push(SP2 + '詳見會議影音。'); }
@@ -2351,11 +2351,32 @@ function makeAgenda() {
 $('agMake').addEventListener('click', makeAgenda);
 ['agReport', 'agDisc'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); makeAgenda(); } }));
 
+// 草稿轉成 HTML：「名稱（網址）」→ 名稱 成為超連結；其他網址也變成連結；全形空白照原樣保留縮排
+function outHTML(t) {
+  const link = (u, label) => '<a href="' + esc(u) + '">' + esc(label) + '</a>';
+  return '<div>' + t.split('\n').map((line) => {
+    let h = '', last = 0;
+    const re = /([^：、（）\s][^：、（）]*?)（(https?:\/\/[^）\s]+)）|(https?:\/\/[^\s）]+)/g;
+    let m;
+    while ((m = re.exec(line))) {
+      h += esc(line.slice(last, m.index)) + (m[2] ? link(m[2], m[1]) : link(m[3], m[3]));
+      last = re.lastIndex;
+    }
+    return '<p style="margin:0">' + (h + esc(line.slice(last)) || '<br>') + '</p>';
+  }).join('') + '</div>';
+}
 function wireOut(copyId, downId, taId, filename, doneText) {
   $(copyId).addEventListener('click', async () => {
     const t = $(taId).value; if (!t) return;
-    try { await navigator.clipboard.writeText(t); }
-    catch (err) { $(taId).select(); document.execCommand('copy'); }
+    try {
+      // 同時放純文字與 HTML：貼到 Word／Google 文件時「名稱（網址）」會變成可點的超連結
+      if (window.ClipboardItem && /https?:\/\//.test(t)) {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/plain': new Blob([t], { type: 'text/plain' }),
+          'text/html': new Blob([outHTML(t)], { type: 'text/html' })
+        })]);
+      } else await navigator.clipboard.writeText(t);
+    } catch (err) { $(taId).select(); document.execCommand('copy'); }
     $('agMsg').textContent = doneText;
   });
   $(downId).addEventListener('click', () => {
